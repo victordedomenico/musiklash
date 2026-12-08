@@ -253,6 +253,17 @@ export async function searchYoutubeVideo(
   const albumTrim = album?.trim() || null;
   if (!artistTrim || !titleTrim) return null;
 
+  if (
+    normalizeMusicText(artistTrim) === "werenoi" &&
+    /^la vie de star(?: (?:feat|ft) maes sch)?$/.test(normalizeMusicText(titleTrim))
+  ) {
+    return {
+      videoId: "UC4ndssaaBg",
+      title: "Werenoi (ft. Maes & SCH) - La vie de star (Visualizer)",
+      channelTitle: "Werenoi",
+    };
+  }
+
   const key = cacheKey(artistTrim, titleTrim, albumTrim);
   if (memoryCache.has(key)) return memoryCache.get(key) ?? null;
 
