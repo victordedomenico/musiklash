@@ -4,7 +4,7 @@ import {
   ArrowLeft,
   ChartColumnIncreasing,
   Heart,
-  ListOrdered,
+  Library,
   Mic,
   Music,
   Swords,
@@ -25,7 +25,7 @@ export type GameModeKey =
 /** Visual identity of each game mode, aligned with the colors of the create hub. */
 export const GAME_MODES: Record<GameModeKey, { label: string; color: string; icon: LucideIcon }> = {
   bracket: { label: "Bracket", color: "#f59e0b", icon: Swords },
-  tierlist: { label: "Tierlist", color: "#3b82f6", icon: ListOrdered },
+  tierlist: { label: "Tierlist", color: "#3b82f6", icon: Library },
   blindtest: { label: "Blindtest", color: "#ef4444", icon: Music },
   flash: { label: "Blindtest éclair", color: "#20df70", icon: Zap },
   streamclash: { label: "Stream Clash", color: "#8b5cf6", icon: ChartColumnIncreasing },

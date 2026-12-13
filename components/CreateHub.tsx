@@ -2,7 +2,21 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, Bot, Heart, Library, Music, Swords, Users, User, Zap } from "lucide-react";
+import {
+  ArrowLeft,
+  Bot,
+  ChartColumnIncreasing,
+  Clapperboard,
+  Heart,
+  Library,
+  Mic,
+  Music,
+  Rewind,
+  Swords,
+  Users,
+  User,
+  Zap,
+} from "lucide-react";
 
 export type CreateHubLabels = {
   chooseMode: string;
@@ -21,6 +35,10 @@ export type CreateHubLabels = {
   smashPassDesc: string;
   battleFeat: string;
   battleFeatDesc: string;
+  moodtrack: string;
+  moodtrackDesc: string;
+  rewind: string;
+  rewindDesc: string;
   modeSolo: string;
   modeSoloDesc: string;
   modeSoloAi: string;
@@ -69,7 +87,7 @@ const MAIN_OPTIONS = [
   {
     key: "streamclash" as const,
     href: null,
-    icon: Zap,
+    icon: ChartColumnIncreasing,
     accent: "#8b5cf6",
     bg: "rgba(139,92,246,0.12)",
     hasSubMenu: true,
@@ -87,11 +105,29 @@ const MAIN_OPTIONS = [
   {
     key: "battlefeat" as const,
     href: null,
-    icon: Zap,
+    icon: Mic,
     accent: "#ff3b74",
     bg: "rgba(255,59,116,0.12)",
     hasSubMenu: true,
     step: "battlefeat" as Step,
+  },
+  {
+    key: "moodtrack" as const,
+    href: "/moodtrack",
+    icon: Clapperboard,
+    accent: "#ff755d",
+    bg: "rgba(255,117,93,0.12)",
+    hasSubMenu: false,
+    step: "main" as Step,
+  },
+  {
+    key: "rewind" as const,
+    href: "/rewind",
+    icon: Rewind,
+    accent: "#e0a800",
+    bg: "rgba(245,196,19,0.12)",
+    hasSubMenu: false,
+    step: "main" as Step,
   },
 ] as const;
 
@@ -253,6 +289,8 @@ export default function CreateHub({ labels }: { labels: CreateHubLabels }) {
     streamclash: labels.streamClash,
     smashpass: labels.smashPass,
     battlefeat: labels.battleFeat,
+    moodtrack: labels.moodtrack,
+    rewind: labels.rewind,
   };
   const mainDesc: Record<(typeof MAIN_OPTIONS)[number]["key"], string> = {
     bracket: labels.bracketDesc,
@@ -261,6 +299,8 @@ export default function CreateHub({ labels }: { labels: CreateHubLabels }) {
     streamclash: labels.streamClashDesc,
     smashpass: labels.smashPassDesc,
     battlefeat: labels.battleFeatDesc,
+    moodtrack: labels.moodtrackDesc,
+    rewind: labels.rewindDesc,
   };
 
   const ModeCard = ({ item }: { item: BlindtestMode | BattlefeatMode }) => {
