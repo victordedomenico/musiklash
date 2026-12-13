@@ -1,5 +1,6 @@
 "use server";
 
+import { needsManualBlindtestReveal, readBlindtestSettings } from "@/lib/blindtest-settings";
 import prisma from "@/lib/prisma";
 import { resolvePlayerIdentity } from "@/lib/guest";
 import {
@@ -78,7 +79,7 @@ async function touchPresence(roomId: string, playerId: string) {
   );
   // Raw update so updated_at does not bump and polling loops don't flicker.
   const json = JSON.stringify(updated);
-  await prisma.$executeRaw`UPDATE blindtest_rooms SET participants = ${json}::jsonb WHERE id = ${room.id}::uuid`;
+  await prisma.$executeRaw`UPDATE blindtest_rooms SET participants = ${json}::jsonb WHERE id = ${room.id}::uuid AND participants = ${JSON.stringify(room.participants)}::jsonb`;
 }
 
 // ─── Response builder ────────────────────────────────────────────────────────
@@ -115,6 +116,7 @@ export async function refreshRoomState(roomId: string) {
         select: {
           id: true,
           title: true,
+          settings: true,
           tracks: { orderBy: { position: "asc" } },
         },
       },
@@ -243,6 +245,7 @@ export async function startGame(roomId: string) {
       currentTrack: 0,
       winnerId: null,
       trackStartedAt: new Date(),
+      revealedAt: null,
       participants: reset as unknown as Prisma.JsonArray,
     },
   });
@@ -263,76 +266,127 @@ export async function submitAnswer(
   const user = await requirePlayer();
   if (!user) return { ok: false as const, error: "Non authentifié" };
 
-  const room = await prisma.blindtestRoom.findUnique({
-    where: { id: roomId },
-    include: {
-      blindtest: { include: { tracks: { orderBy: { position: "asc" } } } },
-    },
-  });
-  if (!room) return { ok: false as const, error: "Room introuvable" };
-  if (room.status !== "playing") return { ok: false as const, error: "Partie non en cours" };
-  if (room.currentTrack !== position) return { ok: false as const, error: "Position incorrecte" };
+  for (let attempt = 0; attempt < 8; attempt++) {
+    const room = await prisma.blindtestRoom.findUnique({
+      where: { id: roomId },
+      include: {
+        blindtest: { include: { tracks: { orderBy: { position: "asc" } } } },
+      },
+    });
+    if (!room) return { ok: false as const, error: "Room introuvable" };
+    if (room.status !== "playing") return { ok: false as const, error: "Partie non en cours" };
+    if (room.currentTrack !== position) return { ok: false as const, error: "Position incorrecte" };
 
-  const participants = normalizeParticipants(room.participants);
-  const me = findParticipant(participants, user.id);
-  if (!me) return { ok: false as const, error: "Tu n'es pas dans cette room" };
+    const participants = normalizeParticipants(room.participants);
+    const me = findParticipant(participants, user.id);
+    if (!me) return { ok: false as const, error: "Tu n'es pas dans cette room" };
 
-  if (me.answers.some((a) => a.position === position)) {
-    return { ok: false as const, error: "Déjà répondu" };
+    if (me.answers.some((a) => a.position === position)) {
+      return buildResponse(roomId, { type: "answer-submitted", playerId: user.id });
+    }
+
+    const track = room.blindtest.tracks.find((t) => t.position === position);
+    if (!track) return { ok: false as const, error: "Morceau introuvable" };
+
+    const settings = readBlindtestSettings(room.blindtest.settings);
+    const singleArtistMode =
+      settings.hint === "artist" || isSingleArtistBlindtest(room.blindtest.tracks);
+    const correctTitle = isCorrect(guessTitle, track.title);
+    const correctArtist = singleArtistMode ? true : isCorrect(guessArtist, track.artist);
+
+    // Rapidité mesurée côté serveur depuis le démarrage du morceau (autorité).
+    const startedAtMs = room.trackStartedAt ? room.trackStartedAt.getTime() : Date.now();
+    const timeMs = Math.max(0, Date.now() - startedAtMs);
+    // En mode artiste unique l'artiste ne rapporte aucun point : seul le titre est scoré.
+    const { points, titlePoints, artistPoints } = scoreAnswer(
+      correctTitle,
+      singleArtistMode ? false : correctArtist,
+      timeMs,
+      settings.listenSeconds,
+    );
+
+    const answer: BlindtestAnswer = {
+      position,
+      guessTitle,
+      guessArtist: singleArtistMode ? track.artist : guessArtist,
+      correctTitle,
+      correctArtist,
+      points,
+      titlePoints,
+      artistPoints,
+      timeMs,
+      trueTitle: track.title,
+      trueArtist: track.artist,
+      coverUrl: track.coverUrl ?? null,
+    };
+
+    const updated = participants.map((p) =>
+      p.playerId === user.id
+        ? {
+            ...p,
+            answers: [...p.answers, answer],
+            score: p.score + points,
+            lastSeenAt: new Date().toISOString(),
+          }
+        : p,
+    );
+
+    const saved = await prisma.blindtestRoom.updateMany({
+      where: {
+        id: roomId,
+        status: "playing",
+        currentTrack: position,
+        participants: { equals: room.participants as Prisma.JsonArray },
+      },
+      data: { participants: updated as unknown as Prisma.JsonArray },
+    });
+
+    if (saved.count) return buildResponse(roomId, { type: "answer-submitted", playerId: user.id });
   }
-
-  const track = room.blindtest.tracks.find((t) => t.position === position);
-  if (!track) return { ok: false as const, error: "Morceau introuvable" };
-
-  const singleArtistMode = isSingleArtistBlindtest(room.blindtest.tracks);
-  const correctTitle = isCorrect(guessTitle, track.title);
-  const correctArtist = singleArtistMode ? true : isCorrect(guessArtist, track.artist);
-
-  // Rapidité mesurée côté serveur depuis le démarrage du morceau (autorité).
-  const startedAtMs = room.trackStartedAt ? room.trackStartedAt.getTime() : Date.now();
-  const timeMs = Math.max(0, Date.now() - startedAtMs);
-  // En mode artiste unique l'artiste ne rapporte aucun point : seul le titre est scoré.
-  const { points, titlePoints, artistPoints } = scoreAnswer(
-    correctTitle,
-    singleArtistMode ? false : correctArtist,
-    timeMs,
-  );
-
-  const answer: BlindtestAnswer = {
-    position,
-    guessTitle,
-    guessArtist: singleArtistMode ? track.artist : guessArtist,
-    correctTitle,
-    correctArtist,
-    points,
-    titlePoints,
-    artistPoints,
-    timeMs,
-    trueTitle: track.title,
-    trueArtist: track.artist,
-    coverUrl: track.coverUrl ?? null,
-  };
-
-  const updated = participants.map((p) =>
-    p.playerId === user.id
-      ? {
-          ...p,
-          answers: [...p.answers, answer],
-          score: p.score + points,
-          lastSeenAt: new Date().toISOString(),
-        }
-      : p,
-  );
-
-  await prisma.blindtestRoom.update({
-    where: { id: roomId },
-    data: { participants: updated as unknown as Prisma.JsonArray },
-  });
-
-  return buildResponse(roomId, { type: "answer-submitted", playerId: user.id });
+  return { ok: false as const, error: "Réessaie de valider ta réponse." };
 }
 
-export async function nextTrack(roomId: string) {
+export async function revealBlindtestRound(roomId: string, position: number) {
+  const user = await requirePlayer();
+  if (!user) return { ok: false as const, error: "Non authentifié" };
+  const room = await prisma.blindtestRoom.findUnique({
+    where: { id: roomId },
+    include: { blindtest: { select: { settings: true } } },
+  });
+  if (
+    !room ||
+    room.hostId !== user.id ||
+    room.status !== "playing" ||
+    room.currentTrack !== position
+  ) {
+    return { ok: false as const, error: "Cette manche ne peut pas être révélée" };
+  }
+  if (room.revealedAt) return buildResponse(roomId, { type: "round-revealed" });
+  const settings = readBlindtestSettings(room.blindtest.settings);
+  const startedAt = room.trackStartedAt ?? room.updatedAt;
+  const everyoneAnswered = normalizeParticipants(room.participants).every((participant) =>
+    participant.answers.some((answer) => answer.position === position),
+  );
+  if (
+    !needsManualBlindtestReveal(settings) ||
+    (!everyoneAnswered && Date.now() < startedAt.getTime() + settings.listenSeconds * 1000)
+  ) {
+    return { ok: false as const, error: "Le morceau est encore en cours" };
+  }
+  await prisma.blindtestRoom.updateMany({
+    where: {
+      id: roomId,
+      status: "playing",
+      currentTrack: position,
+      trackStartedAt: room.trackStartedAt,
+      revealedAt: null,
+    },
+    data: { revealedAt: new Date() },
+  });
+  return buildResponse(roomId, { type: "round-revealed" });
+}
+
+export async function nextTrack(roomId: string, position: number) {
   if (!hasBlindtestRoomParticipants) {
     return { ok: false as const, error: BLINDTEST_ROOM_PARTICIPANTS_UNAVAILABLE };
   }
@@ -343,24 +397,43 @@ export async function nextTrack(roomId: string) {
   const room = await prisma.blindtestRoom.findUnique({
     where: { id: roomId },
     include: {
-      blindtest: { select: { tracks: { select: { position: true } } } },
+      blindtest: { select: { settings: true, tracks: { select: { position: true } } } },
     },
   });
   if (!room) return { ok: false as const, error: "Room introuvable" };
   if (room.hostId !== user.id) return { ok: false as const, error: "Seul l'hôte peut avancer" };
   if (room.status !== "playing") return { ok: false as const, error: "Partie non en cours" };
 
+  if (room.currentTrack !== position)
+    return { ok: false as const, error: "Le morceau a déjà changé" };
+  const settings = readBlindtestSettings(room.blindtest.settings);
+  if (needsManualBlindtestReveal(settings) && !room.revealedAt) {
+    return { ok: false as const, error: "Affiche la réponse avant de passer au titre suivant" };
+  }
+  const participants = normalizeParticipants(room.participants);
+  const everyoneAnswered = participants.every((player) =>
+    player.answers.some((answer) => answer.position === position),
+  );
+  const deadline =
+    (room.trackStartedAt?.getTime() ?? room.updatedAt.getTime()) + settings.listenSeconds * 1000;
+  if (
+    Date.now() < deadline + settings.revealSeconds * 1000 &&
+    (!everyoneAnswered || settings.revealSeconds > 0)
+  ) {
+    return { ok: false as const, error: "Le morceau est encore en cours" };
+  }
+  const currentRound = { id: roomId, status: "playing", currentTrack: position };
   const trackCount = room.blindtest.tracks.length;
   const isLast = room.currentTrack + 1 >= trackCount;
 
   if (isLast) {
-    const participants = normalizeParticipants(room.participants);
     const winnerId = computeWinner(participants);
 
-    await prisma.blindtestRoom.update({
-      where: { id: roomId },
+    const finished = await prisma.blindtestRoom.updateMany({
+      where: { ...currentRound, participants: { equals: room.participants as Prisma.JsonArray } },
       data: { status: "finished", winnerId, trackStartedAt: null },
     });
+    if (!finished.count) return { ok: false as const, error: "La room a changé. Réessaie." };
 
     // Enregistre les scores au classement mondial (best effort : ne bloque pas
     // la fin de partie si la table n'existe pas encore / erreur transitoire).
@@ -379,14 +452,16 @@ export async function nextTrack(roomId: string) {
     return buildResponse(roomId, { type: "game-end", winnerId });
   }
 
-  await prisma.blindtestRoom.update({
-    where: { id: roomId },
+  const advanced = await prisma.blindtestRoom.updateMany({
+    where: currentRound,
     data: {
       currentTrack: { increment: 1 },
       trackStartedAt: new Date(),
+      revealedAt: null,
     },
   });
 
+  if (!advanced.count) return { ok: false as const, error: "Le morceau a déjà changé" };
   const snap = await getBlindtestRoomSnapshot(roomId);
   if (!snap) return { ok: false as const, error: "Room introuvable" };
   return {
@@ -426,6 +501,7 @@ export async function rematch(roomId: string) {
       currentTrack: 0,
       winnerId: null,
       trackStartedAt: null,
+      revealedAt: null,
       participants: reset as unknown as Prisma.JsonArray,
     },
   });

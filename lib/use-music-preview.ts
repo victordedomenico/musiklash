@@ -23,6 +23,7 @@ export function useMusicPreview() {
   const [youtubePlaying, setYoutubePlaying] = useState(false);
   const [youtubeLoadingKey, setYoutubeLoadingKey] = useState<string | null>(null);
   const cacheRef = useRef<Map<string, string | null>>(new Map());
+  const youtubeRequest = useRef(0);
 
   useEffect(() => {
     deezer.stop();
@@ -31,11 +32,15 @@ export function useMusicPreview() {
     setYoutubeNow(null);
     setYoutubePlaying(false);
     setYoutubeLoadingKey(null);
+    return () => {
+      youtubeRequest.current += 1;
+    };
     // Only react to source flips.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [source]);
 
   const stop = useCallback(() => {
+    youtubeRequest.current += 1;
     deezer.stop();
     setYoutubeNow(null);
     setYoutubePlaying(false);
@@ -63,13 +68,14 @@ export function useMusicPreview() {
 
   const playYoutubeTrack = useCallback(
     async (key: string, title: string, artist: string, album?: string | null) => {
-      if (source !== "youtube") return;
+      if (source !== "youtube") return false;
 
       if (youtubeNow?.key === key) {
         setYoutubePlaying((playing) => !playing);
-        return;
+        return true;
       }
 
+      const request = ++youtubeRequest.current;
       const cacheKey = `${artist}::${title}::${album ?? ""}`;
       let videoId = cacheRef.current.get(cacheKey);
       if (videoId === undefined) {
@@ -78,20 +84,23 @@ export function useMusicPreview() {
           const res = await fetchYoutubeVideoId(artist, title, album);
           videoId = res?.videoId ?? null;
           cacheRef.current.set(cacheKey, videoId);
-        } finally {
-          setYoutubeLoadingKey(null);
+        } catch {
+          videoId = null;
         }
       }
+      if (request !== youtubeRequest.current) return false;
+      setYoutubeLoadingKey(null);
 
       if (!videoId) {
         setYoutubeNow(null);
         setYoutubePlaying(false);
-        return;
+        return false;
       }
 
       deezer.stop();
       setYoutubeNow({ key, title, artist, videoId });
       setYoutubePlaying(true);
+      return true;
     },
     [source, youtubeNow?.key, deezer],
   );
@@ -145,6 +154,7 @@ export function useMusicPreview() {
     playFeatPreview,
     isPlayingKey,
     isPlaying: source === "youtube" ? youtubePlaying : deezer.isPlaying,
+    nowPlayingKey: source === "youtube" ? youtubeNow?.key : deezer.nowPlaying?.key,
     nowPlayingTitle:
       source === "youtube" ? (youtubeNow?.title ?? null) : (deezer.nowPlaying?.title ?? null),
     nowPlayingDeezerId: source === "youtube" ? null : (deezer.nowPlaying?.deezerTrackId ?? null),

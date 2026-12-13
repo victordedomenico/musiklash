@@ -10,7 +10,6 @@ import {
   isSingleArtistBlindtest,
   scoreAnswer,
   maxTrackPoints,
-  TIMER_SECONDS,
   POINTS_TITLE_MAX,
   POINTS_ARTIST_MAX,
 } from "@/lib/blindtest-utils";
@@ -52,7 +51,14 @@ export type BlindtestAnswer = {
   coverUrl: string | null;
 };
 
-type Phase = "loading" | "playing" | "revealed";
+import {
+  BLINDTEST_AUTO_ADVANCE_MS,
+  LEGACY_BLINDTEST_SETTINGS,
+  needsManualBlindtestReveal,
+  type BlindtestSettings,
+} from "@/lib/blindtest-settings";
+
+type Phase = "loading" | "playing" | "locked" | "revealed";
 
 // ─── Sub-components ───────────────────────────────────────────────────────────
 
@@ -96,20 +102,25 @@ function AnswerRow({
 
 export default function BlindtestGame({
   tracks,
+  settings = LEGACY_BLINDTEST_SETTINGS,
   onComplete,
   initialAnswers = [],
   onProgressChange,
 }: {
   tracks: BlindtrackData[];
+  settings?: BlindtestSettings;
   onComplete: (answers: BlindtestAnswer[], score: number) => void;
   initialAnswers?: BlindtestAnswer[];
   onProgressChange?: (answers: BlindtestAnswer[]) => void;
 }) {
   const singleArtistMode = useMemo(() => isSingleArtistBlindtest(tracks), [tracks]);
 
+  const { listenSeconds, revealSeconds, autoAdvance, hint } = settings;
+  const manualReveal = needsManualBlindtestReveal(settings);
+  const artistGiven = singleArtistMode || hint === "artist";
   const [idx, setIdx] = useState(initialAnswers.length);
   const [phase, setPhase] = useState<Phase>("loading");
-  const [timeLeft, setTimeLeft] = useState(TIMER_SECONDS);
+  const [timeLeft, setTimeLeft] = useState(listenSeconds);
   const [guessTitle, setGuessTitle] = useState("");
   const [guessArtist, setGuessArtist] = useState("");
   const [answers, setAnswers] = useState<BlindtestAnswer[]>(initialAnswers);
@@ -164,15 +175,15 @@ export default function BlindtestGame({
       .then((preview) => {
         freshUrlRef.current = preview ?? "";
         trackStartRef.current = Date.now();
-        setTimeLeft(TIMER_SECONDS);
+        setTimeLeft(listenSeconds);
         setPhase("playing");
       })
       .catch(() => {
         trackStartRef.current = Date.now();
-        setTimeLeft(TIMER_SECONDS);
+        setTimeLeft(listenSeconds);
         setPhase("playing");
       });
-  }, [idx, tracks]);
+  }, [idx, tracks, listenSeconds]);
 
   // ── Auto-play when phase becomes "playing" ────────────────────────────────
   useEffect(() => {
@@ -200,33 +211,30 @@ export default function BlindtestGame({
   // ── Stable submit (uses refs to avoid stale closures in timer) ────────────
   const submit = useCallback(() => {
     if (phaseRef.current !== "playing") return;
+    const nextPhase = manualReveal || revealSeconds > 0 ? "locked" : "revealed";
+    phaseRef.current = nextPhase;
     audioRef.current?.pause();
     setAudioPlaying(false);
 
     const { title: gt, artist: ga } = guessRef.current;
     const track = tracks[idxRef.current];
     const correctTitle = isCorrect(gt, track.title);
-    const correctArtist = singleArtistMode ? true : isCorrect(ga, track.artist);
+    const correctArtist = artistGiven ? true : isCorrect(ga, track.artist);
     const timeMs = trackStartRef.current ? Date.now() - trackStartRef.current : 0;
     // En mode artiste unique l'artiste ne rapporte aucun point : seul le titre est scoré.
     const { points, titlePoints, artistPoints } = scoreAnswer(
       correctTitle,
-      singleArtistMode ? false : correctArtist,
+      artistGiven ? false : correctArtist,
       timeMs,
+      listenSeconds,
     );
-
-    if (correctTitle || correctArtist) {
-      playSound("correct");
-    } else {
-      playSound("wrong");
-    }
 
     setAnswers((prev) => [
       ...prev,
       {
         position: track.position,
         guessTitle: gt,
-        guessArtist: singleArtistMode ? track.artist : ga,
+        guessArtist: artistGiven ? track.artist : ga,
         correctTitle,
         correctArtist,
         points,
@@ -238,40 +246,47 @@ export default function BlindtestGame({
         coverUrl: track.coverUrl,
       },
     ]);
-    setPhase("revealed");
-  }, [tracks, singleArtistMode, playSound]);
+    setPhase(nextPhase);
+  }, [tracks, artistGiven, listenSeconds, manualReveal, revealSeconds]);
 
   // ── Timer ─────────────────────────────────────────────────────────────────
   useEffect(() => {
     if (phase !== "playing") return;
-    const id = setInterval(() => {
-      setTimeLeft((t) => {
-        if (t <= 1) {
-          clearInterval(id);
-          submit();
-          return 0;
-        }
-        return t - 1;
-      });
-    }, 1000);
-
-    return () => clearInterval(id);
-  }, [phase, idx, submit]);
+    const deadline = trackStartRef.current + listenSeconds * 1000;
+    const interval = window.setInterval(() => {
+      setTimeLeft(Math.max(0, Math.ceil((deadline - Date.now()) / 1000)));
+    }, 200);
+    const timeout = window.setTimeout(submit, Math.max(0, deadline - Date.now()));
+    return () => {
+      window.clearInterval(interval);
+      window.clearTimeout(timeout);
+    };
+  }, [phase, listenSeconds, submit]);
 
   useEffect(() => {
-    onProgressChange?.(answers);
-  }, [answers, onProgressChange]);
+    if (phase !== "locked" || manualReveal) return;
+    const timeout = window.setTimeout(() => setPhase("revealed"), revealSeconds * 1000);
+    return () => window.clearTimeout(timeout);
+  }, [phase, manualReveal, revealSeconds]);
+
+  useEffect(() => {
+    if (phase !== "revealed") return;
+    const answer = answers.at(-1);
+    if (answer) playSound(answer.points > 0 ? "correct" : "wrong");
+  }, [phase, answers, playSound]);
+
+  useEffect(() => {
+    if (phase === "revealed") onProgressChange?.(answers);
+  }, [phase, answers, onProgressChange]);
 
   // ── Next track / finish ───────────────────────────────────────────────────
   const goNext = useCallback(() => {
     const isLast = idx + 1 >= tracks.length;
     if (isLast) {
-      // answers state is already complete at this point
-      setAnswers((current) => {
-        const score = current.reduce((s, a) => s + a.points, 0);
-        onComplete(current, score);
-        return current;
-      });
+      onComplete(
+        answers,
+        answers.reduce((sum, answer) => sum + answer.points, 0),
+      );
       return;
     }
     setGuessTitle("");
@@ -280,7 +295,13 @@ export default function BlindtestGame({
     setAudioPlaying(false);
     setIdx((i) => i + 1);
     setTimeout(() => titleInputRef.current?.focus(), 300);
-  }, [idx, tracks.length, onComplete]);
+  }, [answers, idx, tracks.length, onComplete]);
+
+  useEffect(() => {
+    if (!autoAdvance || phase !== "revealed") return;
+    const timeout = window.setTimeout(goNext, BLINDTEST_AUTO_ADVANCE_MS);
+    return () => window.clearTimeout(timeout);
+  }, [autoAdvance, phase, goNext]);
 
   const toggleAudio = () => {
     if (!audioRef.current) return;
@@ -297,8 +318,8 @@ export default function BlindtestGame({
   const track = tracks[idx];
   const lastAnswer = phase === "revealed" ? answers[answers.length - 1] : null;
   const currentScore = answers.reduce((s, a) => s + a.points, 0);
-  const maxSoFar = (phase === "revealed" ? idx + 1 : idx) * maxTrackPoints(singleArtistMode);
-  const timerProgress = ((TIMER_SECONDS - timeLeft) / TIMER_SECONDS) * 100;
+  const maxSoFar = (phase === "revealed" ? idx + 1 : idx) * maxTrackPoints(artistGiven);
+  const timerProgress = ((listenSeconds - timeLeft) / listenSeconds) * 100;
 
   // ── Render ────────────────────────────────────────────────────────────────
   return (
@@ -340,7 +361,7 @@ export default function BlindtestGame({
           <div className="flex flex-col md:flex-row gap-8 items-center">
             {/* Blurred / hidden cover */}
             <div className="relative h-44 w-44 shrink-0 rounded-xl overflow-hidden bg-[color:var(--surface-2)]">
-              {track.coverUrl && (
+              {hint === "cover" && track.coverUrl && (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img
                   src={track.coverUrl}
@@ -363,11 +384,10 @@ export default function BlindtestGame({
 
             {/* Inputs */}
             <div className="flex-1 w-full space-y-4">
-              {singleArtistMode ? (
+              {artistGiven ? (
                 <p className="rounded-xl border border-[color:var(--border)] bg-[color:var(--surface-2)] px-3 py-2 text-sm text-[color:var(--muted)]">
-                  Un seul artiste sur tout le blindtest : devine uniquement le{" "}
-                  <strong className="text-[color:var(--foreground)]">titre</strong>. L&apos;artiste
-                  ne rapporte pas de points. Plus tu réponds vite, plus tu marques !
+                  Artiste <strong className="text-[color:var(--foreground)]">{track.artist}</strong>
+                  . Devine le titre pour marquer des points.
                 </p>
               ) : null}
               <div>
@@ -385,7 +405,7 @@ export default function BlindtestGame({
                   autoFocus
                 />
               </div>
-              {!singleArtistMode ? (
+              {!artistGiven ? (
                 <div>
                   <label className="text-xs font-semibold uppercase tracking-wide text-[color:var(--muted)]">
                     Artiste (jusqu&apos;à +{POINTS_ARTIST_MAX} pts)
@@ -426,6 +446,20 @@ export default function BlindtestGame({
           </div>
         )}
 
+        {phase === "locked" && (
+          <div className="grid justify-items-center gap-4 py-12 text-center">
+            <p role="status">
+              {manualReveal
+                ? "Réponse enregistrée."
+                : `Réponse enregistrée. Révélation dans ${revealSeconds} s.`}
+            </p>
+            {manualReveal && (
+              <button type="button" className="btn-primary" onClick={() => setPhase("revealed")}>
+                Afficher la réponse
+              </button>
+            )}
+          </div>
+        )}
         {phase === "revealed" && lastAnswer && (
           <motion.div
             className="flex flex-col md:flex-row gap-8 items-start"
@@ -457,13 +491,13 @@ export default function BlindtestGame({
                 correct={lastAnswer.correctTitle}
                 points={lastAnswer.titlePoints ?? 0}
               />
-              {singleArtistMode ? (
+              {artistGiven ? (
                 <p className="rounded-lg border border-[color:var(--border)] px-3 py-2 text-sm text-[color:var(--muted)]">
                   Artiste :{" "}
                   <span className="font-semibold text-[color:var(--foreground)]">
                     {track.artist}
                   </span>{" "}
-                  · commun à tous les titres (ne rapporte pas de points)
+                  · indice, aucun point pour l’artiste
                 </p>
               ) : (
                 <AnswerRow

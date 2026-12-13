@@ -1,3 +1,4 @@
+import { readBlindtestSettings, type BlindtestSettings } from "@/lib/blindtest-settings";
 import prisma from "@/lib/prisma";
 import type { BlindtestAnswer, BlindtrackData } from "@/components/BlindtestGame";
 
@@ -28,10 +29,12 @@ export type BlindtestRoomSnapshot = {
   winnerId: string | null;
   updatedAt: string;
   trackStartedAt: string | null;
+  revealedAt: string | null;
   blindtest: {
     id: string;
     title: string;
     tracks: BlindtrackData[];
+    settings: BlindtestSettings;
   };
 };
 
@@ -42,6 +45,7 @@ export type BlindtestRoomEvent =
   | { type: "player-left"; playerId: string }
   | { type: "game-start" }
   | { type: "answer-submitted"; playerId: string }
+  | { type: "round-revealed" }
   | { type: "next-track"; currentTrack: number }
   | { type: "game-end"; winnerId: string | null }
   | { type: "rematch" };
@@ -116,6 +120,7 @@ async function fetchRoomRaw(roomId: string) {
         select: {
           id: true,
           title: true,
+          settings: true,
           tracks: { orderBy: { position: "asc" } },
         },
       },
@@ -137,9 +142,11 @@ export function toBlindtestRoomSnapshot(room: NonNullable<RoomRaw>): BlindtestRo
     winnerId: room.winnerId,
     updatedAt: room.updatedAt.toISOString(),
     trackStartedAt: room.trackStartedAt?.toISOString() ?? null,
+    revealedAt: room.revealedAt?.toISOString() ?? null,
     blindtest: {
       id: room.blindtest.id,
       title: room.blindtest.title,
+      settings: readBlindtestSettings(room.blindtest.settings),
       tracks: room.blindtest.tracks.map((t) => ({
         position: t.position,
         deezerTrackId: Number(t.deezerTrackId),

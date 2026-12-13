@@ -11,6 +11,8 @@ import { createClient } from "@/lib/supabase/server";
 import type { BlindtestParticipant } from "@/lib/blindtest-room";
 import { FLASH_TRACKS_PER_SESSION } from "@/lib/blindtest-flash";
 
+import { readBlindtestSettings, type BlindtestSettings } from "@/lib/blindtest-settings";
+
 export type BlindtestTrackInput = {
   deezer_track_id: number;
   title: string;
@@ -27,6 +29,7 @@ export async function createBlindtest(input: {
   tracks: BlindtestTrackInput[];
   mode: "solo" | "multi";
   variant?: "classic" | "flash";
+  settings?: BlindtestSettings;
 }) {
   if (!input.title.trim()) return { error: "Le titre est requis." };
   if (input.variant === "flash") {
@@ -72,6 +75,10 @@ export async function createBlindtest(input: {
         ownerId: identity.playerId,
         title: input.title.trim(),
         mode: input.variant ?? "classic",
+        settings:
+          input.variant !== "flash" && input.settings
+            ? readBlindtestSettings(input.settings)
+            : undefined,
         genre: sanitizeGenre(input.genre),
         visibility: storedVisibility,
         tracks: {

@@ -51,9 +51,9 @@ export default function GuidePage() {
       tone: "#ef4444",
       steps: [
         "Création: minimum 3 morceaux, sans limite de sélection pratique.",
-        "Chaque morceau dure 30 secondes.",
-        "Barème par morceau: +2 points pour le titre, +1 point pour l'artiste (max 3 points).",
-        "La validation peut être manuelle ou automatique à la fin du timer; score final sauvegardé et partageable.",
+        "À la création, choisis la durée d’écoute de 5 à 25 s, le délai de révélation, l’enchaînement automatique et l’indice.",
+        "La vitesse de réponse compte. Le titre rapporte jusqu’à 1 000 points et l’artiste jusqu’à 500 points quand il n’est pas donné en indice.",
+        "Tu peux valider avant la fin de l’écoute. Le score final peut être sauvegardé et partagé.",
       ],
     },
     {
@@ -62,7 +62,7 @@ export default function GuidePage() {
       tone: "#fb7185",
       steps: [
         "Format room multijoueur: un hôte crée la partie, puis plusieurs joueurs peuvent rejoindre (2 à N) via lien ou Explorer selon la visibilité.",
-        "Même barème que le solo (+2 titre, +1 artiste) et même timer (30 secondes par morceau).",
+        "Les réglages et le barème sont partagés par toute la room.",
         "Chaque joueur répond sur chaque morceau; le passage au morceau suivant est synchronisé pour toute la room.",
         "À la fin, le classement se fait au score (égalité possible si score identique).",
       ],

@@ -1,3 +1,4 @@
+import { readBlindtestSettings } from "@/lib/blindtest-settings";
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import type { Metadata } from "next";
@@ -58,6 +59,7 @@ export default async function BlindtestPage({
       title: true,
       visibility: true,
       mode: true,
+      settings: true,
       _count: { select: { tracks: true } },
     },
   });
@@ -125,7 +127,8 @@ export default async function BlindtestPage({
         </div>
         <h1 className="text-4xl font-black">{blindtest.title}</h1>
         <p className="mt-2 text-[color:var(--muted)]">
-          {trackCount} morceau{trackCount > 1 ? "x" : ""} · 30 secondes par morceau
+          {trackCount} morceau{trackCount > 1 ? "x" : ""} ·{" "}
+          {readBlindtestSettings(blindtest.settings).listenSeconds} secondes par morceau
         </p>
         {multi === "unavailable" ? (
           <p className="mt-3 text-sm text-amber-300">

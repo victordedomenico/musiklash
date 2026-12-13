@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import type { BlindtestSettings } from "@/lib/blindtest-settings";
 import BlindtestGame, {
   type BlindtrackData,
   type BlindtestAnswer,
@@ -24,13 +25,16 @@ function isBlindtestDraft(value: unknown): value is BlindtestDraft {
 export default function BlindtestPlayer({
   blindtestId,
   tracks,
+  settings,
   transient = false,
 }: {
   blindtestId: string;
   tracks: BlindtrackData[];
+  settings: BlindtestSettings;
   transient?: boolean;
 }) {
   const router = useRouter();
+  const artistGiven = settings.hint === "artist" || isSingleArtistBlindtest(tracks);
   const [finalAnswers, setFinalAnswers] = useState<BlindtestAnswer[] | null>(null);
   const [finalScore, setFinalScore] = useState(0);
   const [sessionId, setSessionId] = useState<string | null>(null);
@@ -127,7 +131,7 @@ export default function BlindtestPlayer({
       // persist them via "Sauvegarder et partager".
       return;
     }
-    const maxScore = tracks.length * maxTrackPoints(isSingleArtistBlindtest(tracks));
+    const maxScore = tracks.length * maxTrackPoints(artistGiven);
 
     startTransition(async () => {
       const res = await saveBlindtestSession(blindtestId, answers, score, maxScore);
@@ -190,7 +194,7 @@ export default function BlindtestPlayer({
       return;
     }
 
-    const maxScore = tracks.length * maxTrackPoints(isSingleArtistBlindtest(tracks));
+    const maxScore = tracks.length * maxTrackPoints(artistGiven);
     startTransition(async () => {
       const res = await saveBlindtestSession(blindtestId, finalAnswers, finalScore, maxScore);
       if ("error" in res) {
@@ -209,7 +213,7 @@ export default function BlindtestPlayer({
 
   // ── Results screen ────────────────────────────────────────────────────────
   if (finalAnswers) {
-    const maxScore = tracks.length * maxTrackPoints(isSingleArtistBlindtest(tracks));
+    const maxScore = tracks.length * maxTrackPoints(artistGiven);
     const pct = Math.round((finalScore / maxScore) * 100);
     const outcome = pct === 50 ? "draw" : pct > 50 ? "victory" : "defeat";
 
@@ -263,7 +267,7 @@ export default function BlindtestPlayer({
         {/* Track-by-track recap */}
         <div className="space-y-3">
           <h2 className="font-bold text-lg">Récap morceau par morceau</h2>
-          {isSingleArtistBlindtest(tracks) ? (
+          {artistGiven ? (
             <p className="text-sm text-[color:var(--muted)]">
               Un seul artiste sur tout le blindtest : seul le titre rapporte des points.
             </p>
@@ -297,7 +301,7 @@ export default function BlindtestPlayer({
                       </span>
                     )}
                   </span>
-                  {!isSingleArtistBlindtest(tracks) && (
+                  {!artistGiven && (
                     <span
                       className={`flex items-center gap-1 ${a.correctArtist ? "text-green-400" : "text-red-400"}`}
                     >
@@ -343,6 +347,7 @@ export default function BlindtestPlayer({
       <BlindtestGame
         key={draftAnswers.length}
         tracks={tracks}
+        settings={settings}
         initialAnswers={draftAnswers}
         onProgressChange={handleProgressChange}
         onComplete={handleComplete}

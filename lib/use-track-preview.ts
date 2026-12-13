@@ -6,6 +6,7 @@ import { fetchTrackPreview } from "@/lib/deezer-preview-client";
 
 export function useTrackPreview() {
   const audioRef = useRef<HTMLAudioElement | null>(null);
+  const requestRef = useRef(0);
   const [nowPlaying, setNowPlaying] = useState<{
     key: string;
     title: string;
@@ -21,6 +22,7 @@ export function useTrackPreview() {
 
   useEffect(() => {
     return () => {
+      requestRef.current += 1;
       if (!audioRef.current) return;
       audioRef.current.pause();
       audioRef.current.src = "";
@@ -30,6 +32,7 @@ export function useTrackPreview() {
   }, []);
 
   const stop = useCallback(() => {
+    requestRef.current += 1;
     audioRef.current?.pause();
     setIsPlaying(false);
     setNowPlaying(null);
@@ -37,13 +40,15 @@ export function useTrackPreview() {
 
   const playUrl = useCallback(
     (key: string, title: string, previewUrl: string, deezerTrackId: number) => {
+      const request = ++requestRef.current;
       if (audioRef.current && nowPlaying?.key === key) {
         if (audioRef.current.paused) {
           void audioRef.current.play().catch(async () => {
-            const fresh = await fetchTrackPreview(deezerTrackId);
-            if (fresh && audioRef.current) {
+            const fresh = await fetchTrackPreview(deezerTrackId).catch(() => null);
+            if (request === requestRef.current && fresh && audioRef.current) {
               audioRef.current.src = fresh;
               void audioRef.current.play().catch(() => {
+                if (request !== requestRef.current) return;
                 setIsPlaying(false);
                 setNowPlaying(null);
               });
@@ -72,7 +77,8 @@ export function useTrackPreview() {
       audio.src = previewUrl;
       setNowPlaying({ key, title, deezerTrackId });
       void audio.play().catch(async () => {
-        const fresh = await fetchTrackPreview(deezerTrackId);
+        const fresh = await fetchTrackPreview(deezerTrackId).catch(() => null);
+        if (request !== requestRef.current) return;
         if (!fresh) {
           setIsPlaying(false);
           setNowPlaying(null);
@@ -80,6 +86,7 @@ export function useTrackPreview() {
         }
         audio.src = fresh;
         void audio.play().catch(() => {
+          if (request !== requestRef.current) return;
           setIsPlaying(false);
           setNowPlaying(null);
         });
@@ -90,11 +97,12 @@ export function useTrackPreview() {
 
   const playTrack = useCallback(
     async (key: string, title: string, deezerTrackId: number) => {
+      const request = ++requestRef.current;
       if (audioRef.current && nowPlaying?.key === key) {
         if (audioRef.current.paused) {
           void audioRef.current.play().catch(async () => {
-            const fresh = await fetchTrackPreview(deezerTrackId);
-            if (fresh) playUrl(key, title, fresh, deezerTrackId);
+            const fresh = await fetchTrackPreview(deezerTrackId).catch(() => null);
+            if (request === requestRef.current && fresh) playUrl(key, title, fresh, deezerTrackId);
           });
         } else {
           audioRef.current.pause();
@@ -103,7 +111,7 @@ export function useTrackPreview() {
       }
 
       const url = await fetchTrackPreview(deezerTrackId);
-      if (!url) return;
+      if (request !== requestRef.current || !url) return;
 
       playUrl(key, title, url, deezerTrackId);
     },
@@ -111,6 +119,7 @@ export function useTrackPreview() {
   );
 
   const toggle = useCallback(() => {
+    requestRef.current += 1;
     if (!audioRef.current) return;
     if (audioRef.current.paused) {
       void audioRef.current.play().catch(() => null);

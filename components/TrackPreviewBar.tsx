@@ -15,6 +15,7 @@ export default function TrackPreviewBar({
   source = "deezer",
   youtubeVideoId = null,
   youtubeActive = false,
+  compactYoutubeLink = true,
 }: {
   title: string;
   deezerTrackId?: number | null;
@@ -23,6 +24,7 @@ export default function TrackPreviewBar({
   source?: BracketPreviewSource;
   youtubeVideoId?: string | null;
   youtubeActive?: boolean;
+  compactYoutubeLink?: boolean;
 }) {
   if (source === "youtube" && youtubeVideoId) {
     return (
@@ -50,7 +52,11 @@ export default function TrackPreviewBar({
             {isPlaying ? <Pause size={16} /> : <Play size={16} />}
           </button>
           <MusicSourceAttribution source="youtube" compact className="shrink-0" />
-          <YoutubeMusicTrackLink videoId={youtubeVideoId} compact className="shrink-0" />
+          <YoutubeMusicTrackLink
+            videoId={youtubeVideoId}
+            compact={compactYoutubeLink}
+            className="shrink-0"
+          />
         </div>
       </div>
     );

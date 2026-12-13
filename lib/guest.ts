@@ -317,6 +317,14 @@ export async function migrateGuestDataToUser(userId: string) {
   }
 
   await prisma.$transaction([
+    prisma.$executeRaw`
+      INSERT INTO public.community_music_votes (round_key, player_id, track_key, title, artist, cover_url)
+      SELECT round_key, ${userId}::uuid, track_key, title, artist, cover_url
+      FROM public.community_music_votes
+      WHERE player_id = ${guestId}::uuid
+      ON CONFLICT (round_key, player_id) DO NOTHING
+    `,
+    prisma.communityMusicVote.deleteMany({ where: { playerId: guestId } }),
     prisma.bracket.updateMany({ where: { ownerId: guestId }, data: { ownerId: userId } }),
     prisma.tierlist.updateMany({ where: { ownerId: guestId }, data: { ownerId: userId } }),
     prisma.blindtest.updateMany({ where: { ownerId: guestId }, data: { ownerId: userId } }),

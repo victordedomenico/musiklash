@@ -63,8 +63,9 @@ export function scoreAnswer(
   correctTitle: boolean,
   correctArtist: boolean,
   elapsedMs: number,
+  timerSeconds = TIMER_SECONDS,
 ): AnswerScore {
-  const factor = speedFactor(elapsedMs);
+  const factor = speedFactor(elapsedMs, timerSeconds);
   const titlePoints = correctTitle ? Math.round(POINTS_TITLE_MAX * factor) : 0;
   const artistPoints = correctArtist ? Math.round(POINTS_ARTIST_MAX * factor) : 0;
   return { points: titlePoints + artistPoints, titlePoints, artistPoints };

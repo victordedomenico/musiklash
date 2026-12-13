@@ -3,6 +3,7 @@ import Link from "next/link";
 import prisma from "@/lib/prisma";
 import { Trophy, Check, X } from "lucide-react";
 import type { BlindtestAnswer } from "@/components/BlindtestGame";
+import { readBlindtestSettings } from "@/lib/blindtest-settings";
 import { isSingleArtistBlindtest } from "@/lib/blindtest-utils";
 
 export const dynamic = "force-dynamic";
@@ -31,7 +32,7 @@ export default async function BlindtestResultsPage({
       maxScore: true,
       answers: true,
       createdAt: true,
-      blindtest: { select: { id: true, title: true } },
+      blindtest: { select: { id: true, title: true, settings: true } },
     },
   });
 
@@ -39,9 +40,9 @@ export default async function BlindtestResultsPage({
 
   const answers = session.answers as unknown as BlindtestAnswer[];
   const pct = session.maxScore > 0 ? Math.round((session.score / session.maxScore) * 100) : 0;
-  const singleArtistSession = isSingleArtistBlindtest(
-    answers.map((a) => ({ artist: a.trueArtist })),
-  );
+  const artistGiven =
+    readBlindtestSettings(session.blindtest.settings).hint === "artist" ||
+    isSingleArtistBlindtest(answers.map((answer) => ({ artist: answer.trueArtist })));
 
   return (
     <div className="mx-auto max-w-3xl px-4 py-10 space-y-6">
@@ -93,9 +94,9 @@ export default async function BlindtestResultsPage({
       {/* Track recap */}
       <div className="space-y-3">
         <h2 className="font-bold text-lg">Récap morceau par morceau</h2>
-        {singleArtistSession ? (
+        {artistGiven ? (
           <p className="text-sm text-[color:var(--muted)]">
-            Partie « un seul artiste » : les points artiste ont été donnés automatiquement.
+            Seul le titre rapporte des points quand l’artiste est donné.
           </p>
         ) : null}
         {answers.map((a) => (
@@ -125,19 +126,21 @@ export default async function BlindtestResultsPage({
                     </span>
                   )}
                 </span>
-                <span
-                  className={`flex items-center gap-1 ${
-                    a.correctArtist ? "text-green-400" : "text-red-400"
-                  }`}
-                >
-                  {a.correctArtist ? <Check size={11} /> : <X size={11} />}
-                  Artiste
-                  {!a.correctArtist && a.guessArtist && (
-                    <span className="text-[color:var(--muted)] line-through ml-1">
-                      {a.guessArtist}
-                    </span>
-                  )}
-                </span>
+                {!artistGiven && (
+                  <span
+                    className={`flex items-center gap-1 ${
+                      a.correctArtist ? "text-green-400" : "text-red-400"
+                    }`}
+                  >
+                    {a.correctArtist ? <Check size={11} /> : <X size={11} />}
+                    Artiste
+                    {!a.correctArtist && a.guessArtist && (
+                      <span className="text-[color:var(--muted)] line-through ml-1">
+                        {a.guessArtist}
+                      </span>
+                    )}
+                  </span>
+                )}
               </div>
             </div>
             <p className="text-sm font-bold shrink-0 self-center">+{a.points} pts</p>

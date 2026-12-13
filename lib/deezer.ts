@@ -100,6 +100,8 @@ export async function getAlbumGenreId(albumId: number): Promise<number | null> {
 }
 
 export type DeezerTrackInfo = {
+  title?: string | null;
+  coverUrl?: string | null;
   preview: string | null;
   album: string | null;
   artist: string | null;
@@ -114,13 +116,16 @@ export async function getTrackInfo(trackId: number | string): Promise<DeezerTrac
   if (!res.ok) return null;
   const data = (await res.json()) as {
     preview?: string;
+    title?: string;
     error?: unknown;
-    album?: { title?: string };
+    album?: { title?: string; cover_medium?: string };
     artist?: { name?: string };
   };
   if (data.error) return null;
   return {
     preview: sanitizePreviewUrl(data.preview),
+    title: data.title?.trim() || null,
+    coverUrl: data.album?.cover_medium ?? null,
     album: data.album?.title?.trim() || null,
     artist: data.artist?.name?.trim() || null,
   };

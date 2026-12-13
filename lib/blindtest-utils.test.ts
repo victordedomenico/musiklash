@@ -1,5 +1,10 @@
 import { describe, it, expect } from "vitest";
 import {
+  LEGACY_BLINDTEST_SETTINGS,
+  needsManualBlindtestReveal,
+  readBlindtestSettings,
+} from "./blindtest-settings";
+import {
   speedFactor,
   scoreAnswer,
   maxTrackPoints,
@@ -71,5 +76,24 @@ describe("maxTrackPoints", () => {
 
   it("counts only the title in single-artist mode", () => {
     expect(maxTrackPoints(true)).toBe(POINTS_TITLE_MAX);
+  });
+});
+
+describe("classic blindtest settings", () => {
+  it("preserves old 30-second quizzes and their blurred cover", () => {
+    expect(readBlindtestSettings(null)).toEqual(LEGACY_BLINDTEST_SETTINGS);
+    expect(needsManualBlindtestReveal(LEGACY_BLINDTEST_SETTINGS)).toBe(false);
+  });
+
+  it("recognizes manual reveal for a configured classic quiz", () => {
+    const settings = readBlindtestSettings({
+      listenSeconds: 10,
+      revealSeconds: 0,
+      autoAdvance: true,
+      hint: "artist",
+    });
+    expect(needsManualBlindtestReveal(settings)).toBe(true);
+    expect(settings).toMatchObject({ listenSeconds: 10, autoAdvance: true, hint: "artist" });
+    expect(scoreAnswer(true, false, 10_000, settings.listenSeconds).titlePoints).toBe(500);
   });
 });

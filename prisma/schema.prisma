@@ -20,6 +20,7 @@ model Profile {
   role      AppRole  @default(user)
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
 
+  communityVotes         CommunityMusicVote[]
   brackets               Bracket[]
   hostedBracketRooms     BracketRoom[]             @relation("BracketRoomHost")
   games                  BracketGame[]
@@ -156,6 +157,7 @@ model Blindtest {
   title      String
   genre      String?
   mode       String   @default("classic")
+  settings   Json?    @db.JsonB
   visibility String   @default("private")
   createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz
 
@@ -180,6 +182,7 @@ model BlindtestRoom {
   participants   Json      @default("[]") @db.JsonB
   winnerId       String?   @map("winner_id") @db.Uuid
   trackStartedAt DateTime? @map("track_started_at") @db.Timestamptz
+  revealedAt     DateTime? @map("revealed_at") @db.Timestamptz
   createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz
   updatedAt      DateTime  @updatedAt @map("updated_at") @db.Timestamptz
 
@@ -622,4 +625,19 @@ model SmashPassRoom {
   @@index([smashPassId])
   @@index([visibility, status, updatedAt(sort: Desc)])
   @@map("smash_pass_rooms")
+}
+
+model CommunityMusicVote {
+  roundKey String  @map("round_key")
+  playerId String  @map("player_id") @db.Uuid
+  trackKey String  @map("track_key")
+  title    String
+  artist   String
+  coverUrl String? @map("cover_url")
+  player   Profile @relation(fields: [playerId], references: [id], onDelete: Cascade)
+
+  @@id([roundKey, playerId])
+  @@index([roundKey, trackKey])
+  @@index([playerId])
+  @@map("community_music_votes")
 }

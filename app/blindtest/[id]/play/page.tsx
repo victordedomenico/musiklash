@@ -1,4 +1,5 @@
 import { notFound, redirect } from "next/navigation";
+import { readBlindtestSettings } from "@/lib/blindtest-settings";
 import prisma from "@/lib/prisma";
 import BlindtestPlayer from "./BlindtestPlayer";
 import type { BlindtrackData } from "@/components/BlindtestGame";
@@ -29,6 +30,7 @@ export default async function BlindtestPlayPage({
       id: true,
       title: true,
       mode: true,
+      settings: true,
       tracks: {
         select: { position: true, deezerTrackId: true, title: true, artist: true, coverUrl: true },
         orderBy: { position: "asc" },
@@ -61,7 +63,12 @@ export default async function BlindtestPlayPage({
           {tracks.length} morceau{tracks.length > 1 ? "x" : ""} · Mode solo
         </p>
       </div>
-      <BlindtestPlayer blindtestId={blindtest.id} tracks={tracks} transient={transient === "1"} />
+      <BlindtestPlayer
+        blindtestId={blindtest.id}
+        tracks={tracks}
+        settings={readBlindtestSettings(blindtest.settings)}
+        transient={transient === "1"}
+      />
     </div>
   );
 }

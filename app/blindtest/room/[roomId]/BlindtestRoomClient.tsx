@@ -39,15 +39,16 @@ import {
   startGame,
   submitAnswer,
   nextTrack,
+  revealBlindtestRound,
   rematch,
   refreshRoomState,
   fetchBlindtestLeaderboard,
 } from "./actions";
 import type { GlobalLeaderboard } from "@/lib/blindtest-leaderboard";
 import { usePreviewVolume } from "@/lib/audio-volume";
+import { BLINDTEST_AUTO_ADVANCE_MS, needsManualBlindtestReveal } from "@/lib/blindtest-settings";
 import { isSingleArtistBlindtest } from "@/lib/blindtest-utils";
 
-const TIMER_SECONDS = 30;
 const PRESENCE_GRACE_SECONDS = 45;
 // Must stay comfortably above the server heartbeat interval (~10s) + poll
 // delay (~2.5s) to avoid false "déconnecté" warnings.
@@ -224,8 +225,7 @@ export default function BlindtestRoomClient({
   const myScore = me?.score ?? 0;
 
   const hasSubmittedThisTrack = myAnswers.some((a) => a.position === room.currentTrack);
-  const allOthersAnswered =
-    others.length > 0 && others.every((o) => answeredOn(o, room.currentTrack));
+  const allOthersAnswered = others.every((o) => answeredOn(o, room.currentTrack));
   const everyoneAnsweredThisTrack = hasSubmittedThisTrack && allOthersAnswered;
   const myLastAnswer = myAnswers.find((a) => a.position === room.currentTrack) ?? null;
 
@@ -242,13 +242,20 @@ export default function BlindtestRoomClient({
     });
   }, [now, room.participants, room.status, userId]);
 
-  // ── Timer ──────────────────────────────────────────────────────────────────
-  const timeLeft = useMemo(() => {
-    if (room.status !== "playing") return TIMER_SECONDS;
-    const anchor = room.trackStartedAt ?? room.updatedAt;
-    const elapsed = Math.floor((now - Date.parse(anchor)) / 1000);
-    return Math.max(0, TIMER_SECONDS - elapsed);
-  }, [now, room.status, room.trackStartedAt, room.updatedAt]);
+  const settings = room.blindtest.settings;
+  const { listenSeconds, revealSeconds, autoAdvance, hint } = settings;
+  const deadline = Date.parse(room.trackStartedAt ?? room.updatedAt) + listenSeconds * 1000;
+  const timeLeft =
+    room.status === "playing"
+      ? Math.max(0, Math.min(listenSeconds, Math.ceil((deadline - now) / 1000)))
+      : listenSeconds;
+  const revealAt = deadline + revealSeconds * 1000;
+  const manualReveal = needsManualBlindtestReveal(settings);
+  const canReveal = manualReveal
+    ? Boolean(room.revealedAt)
+    : revealSeconds === 0 || now >= revealAt;
+  const roundReady = everyoneAnsweredThisTrack || timeLeft === 0;
+  const canAdvance = canReveal && roundReady;
 
   // ── Supabase realtime ──────────────────────────────────────────────────────
   const broadcastSync = useCallback(async (payload: BlindtestRoomBroadcastPayload) => {
@@ -349,9 +356,11 @@ export default function BlindtestRoomClient({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [room.status, room.currentTrack]);
 
+  const canListen = timeLeft > 0 && !hasSubmittedThisTrack;
+
   // ── Auto-play when phase becomes "playing" ─────────────────────────────────
   useEffect(() => {
-    if (phase !== "playing") return;
+    if (phase !== "playing" || !canListen) return;
     const url = freshUrlRef.current;
     if (!url) return;
 
@@ -369,7 +378,7 @@ export default function BlindtestRoomClient({
     return () => {
       a.pause();
     };
-  }, [phase, volume]);
+  }, [phase, volume, canListen]);
 
   // ── Timer tick ─────────────────────────────────────────────────────────────
   useEffect(() => {
@@ -400,11 +409,17 @@ export default function BlindtestRoomClient({
       if (isSpectator) return;
       audioRef.current?.pause();
       setAudioPlaying(false);
+      phaseRef.current = "revealed";
       setPhase("revealed");
 
       const r = roomRef.current;
       const result = await submitAnswer(r.id, r.currentTrack, title, artist);
-      if (!result.ok) return;
+      if (!result.ok) {
+        setError(result.error);
+        phaseRef.current = "playing";
+        setPhase("playing");
+        return;
+      }
       setRoom(result.room);
       await broadcastSync({ room: result.room, event: result.event });
     },
@@ -412,17 +427,10 @@ export default function BlindtestRoomClient({
   );
 
   // ── Auto-submit when timer hits 0 ─────────────────────────────────────────
-  const autoSubmittedRef = useRef<number>(-1);
   useEffect(() => {
-    if (
-      phase !== "playing" ||
-      timeLeft > 0 ||
-      hasSubmittedThisTrack ||
-      autoSubmittedRef.current === room.currentTrack
-    ) {
+    if (phase !== "playing" || timeLeft > 0 || hasSubmittedThisTrack) {
       return;
     }
-    autoSubmittedRef.current = room.currentTrack;
     void doSubmit(guessRef.current.title, guessRef.current.artist);
   }, [timeLeft, phase, hasSubmittedThisTrack, room.currentTrack, doSubmit]);
 
@@ -432,11 +440,31 @@ export default function BlindtestRoomClient({
     void doSubmit(guessTitle, guessArtist);
   };
 
-  const handleNextTrack = async () => {
-    if (!isHost || submitting) return;
+  async function handleReveal() {
+    if (!isHost || !roundReady || submitting) return;
     setSubmitting(true);
     setError("");
-    const result = await nextTrack(room.id);
+    try {
+      const result = await revealBlindtestRound(room.id, room.currentTrack);
+      if (!result.ok) {
+        setError(result.error);
+        return;
+      }
+      setRoom(result.room);
+      setNow(Date.now());
+      await broadcastSync({ room: result.room, event: result.event });
+    } catch {
+      setError("Impossible d’afficher la réponse. Réessaie.");
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  const handleNextTrack = useCallback(async () => {
+    if (!isHost || submitting || !canAdvance) return;
+    setSubmitting(true);
+    setError("");
+    const result = await nextTrack(room.id, room.currentTrack);
     if (!result.ok) {
       setError(result.error ?? "Erreur");
       setSubmitting(false);
@@ -451,7 +479,20 @@ export default function BlindtestRoomClient({
     }
     await broadcastSync({ room: result.room, event: result.event });
     setSubmitting(false);
-  };
+  }, [isHost, submitting, canAdvance, room.id, room.currentTrack, broadcastSync]);
+
+  useEffect(() => {
+    if (
+      !autoAdvance ||
+      !isHost ||
+      !canAdvance ||
+      room.status !== "playing" ||
+      !hasSubmittedThisTrack
+    )
+      return;
+    const timeout = window.setTimeout(() => void handleNextTrack(), BLINDTEST_AUTO_ADVANCE_MS);
+    return () => window.clearTimeout(timeout);
+  }, [autoAdvance, isHost, canAdvance, room.status, hasSubmittedThisTrack, handleNextTrack]);
 
   const handleJoin = async () => {
     setSubmitting(true);
@@ -555,7 +596,7 @@ export default function BlindtestRoomClient({
   };
 
   const toggleAudio = () => {
-    if (!audioRef.current) return;
+    if (!canListen || !audioRef.current) return;
     if (audioPlaying) {
       audioRef.current.pause();
       setAudioPlaying(false);
@@ -565,7 +606,7 @@ export default function BlindtestRoomClient({
     }
   };
 
-  const timerProgress = ((TIMER_SECONDS - timeLeft) / TIMER_SECONDS) * 100;
+  const timerProgress = ((listenSeconds - timeLeft) / listenSeconds) * 100;
   const track = room.blindtest.tracks[room.currentTrack];
 
   const singleArtistBlindtest = useMemo(
@@ -582,6 +623,7 @@ export default function BlindtestRoomClient({
   );
 
   // ── WAITING ────────────────────────────────────────────────────────────────
+  const artistGiven = singleArtistBlindtest || hint === "artist";
   if (room.status === "waiting") {
     const canJoin = !isParticipant;
     const enoughPlayers = room.participants.length >= 2;
@@ -592,7 +634,7 @@ export default function BlindtestRoomClient({
           <Users size={48} className="mx-auto mb-4 text-[color:var(--accent)]" />
           <h2 className="text-xl font-bold">Blindtest multijoueur</h2>
           <p className="mt-1 text-sm text-[color:var(--muted)]">
-            {room.blindtest.tracks.length} morceaux · 30 secondes par morceau
+            {room.blindtest.tracks.length} morceaux · {listenSeconds} secondes par morceau
             {singleArtistBlindtest ? (
               <>
                 {" "}
@@ -913,7 +955,7 @@ export default function BlindtestRoomClient({
                             >
                               {a.correctTitle ? <Check size={10} /> : <X size={10} />} Titre
                             </span>
-                            {!singleArtistBlindtest && (
+                            {!artistGiven && (
                               <>
                                 <span className="mx-1 text-[color:var(--muted)]">·</span>
                                 <span
@@ -1061,7 +1103,7 @@ export default function BlindtestRoomClient({
           <div className="flex flex-col md:flex-row gap-8 items-center">
             {/* Hidden cover */}
             <div className="relative h-44 w-44 shrink-0 rounded-xl overflow-hidden bg-[color:var(--surface-2)]">
-              {track.coverUrl && (
+              {hint === "cover" && track.coverUrl && (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img
                   src={track.coverUrl}
@@ -1084,11 +1126,10 @@ export default function BlindtestRoomClient({
 
             {/* Inputs */}
             <div className="flex-1 w-full space-y-4">
-              {singleArtistBlindtest ? (
+              {artistGiven ? (
                 <p className="rounded-xl border border-[color:var(--border)] bg-[color:var(--surface-2)] px-3 py-2 text-sm text-[color:var(--muted)]">
-                  Un seul artiste sur tout le blindtest : indique uniquement le{" "}
-                  <strong className="text-[color:var(--foreground)]">titre</strong>. L&apos;artiste
-                  ne rapporte pas de points. Plus tu réponds vite, plus tu marques !
+                  Artiste <strong className="text-[color:var(--foreground)]">{track.artist}</strong>
+                  . Devine le titre pour marquer des points.
                 </p>
               ) : null}
               <div>
@@ -1106,7 +1147,7 @@ export default function BlindtestRoomClient({
                   autoFocus
                 />
               </div>
-              {!singleArtistBlindtest ? (
+              {!artistGiven ? (
                 <div>
                   <label className="text-xs font-semibold uppercase tracking-wide text-[color:var(--muted)]">
                     Artiste (jusqu&apos;à +{POINTS_ARTIST_MAX} pts)
@@ -1142,8 +1183,29 @@ export default function BlindtestRoomClient({
           </div>
         )}
 
+        {hasSubmittedThisTrack && !canReveal && (
+          <div className="grid justify-items-center gap-4 py-12 text-center">
+            <p role="status">
+              {manualReveal
+                ? isHost
+                  ? "Réponse enregistrée."
+                  : "Réponse enregistrée. L’hôte affichera la réponse."
+                : `Réponse enregistrée. Révélation dans ${Math.max(1, Math.ceil((revealAt - now) / 1000))} s.`}
+            </p>
+            {manualReveal && isHost && (
+              <button
+                className="btn-primary"
+                type="button"
+                disabled={!roundReady || submitting}
+                onClick={() => void handleReveal()}
+              >
+                Afficher la réponse
+              </button>
+            )}
+          </div>
+        )}
         {/* After submitting but waiting for opponents / host to advance */}
-        {(phase === "revealed" || hasSubmittedThisTrack) && myLastAnswer && (
+        {(phase === "revealed" || hasSubmittedThisTrack) && myLastAnswer && canReveal && (
           <div className="flex flex-col md:flex-row gap-8 items-start">
             {/* Revealed cover */}
             <div className="h-44 w-44 shrink-0 rounded-xl overflow-hidden bg-[color:var(--surface-2)]">
@@ -1163,13 +1225,13 @@ export default function BlindtestRoomClient({
                 correct={myLastAnswer.correctTitle}
                 points={myLastAnswer.titlePoints ?? 0}
               />
-              {singleArtistBlindtest ? (
+              {artistGiven ? (
                 <p className="rounded-lg border border-[color:var(--border)] px-3 py-2 text-sm text-[color:var(--muted)]">
                   Artiste :{" "}
                   <span className="font-semibold text-[color:var(--foreground)]">
                     {track.artist}
                   </span>{" "}
-                  · commun à tous les titres (ne rapporte pas de points)
+                  · indice, aucun point pour l’artiste
                 </p>
               ) : (
                 <AnswerRow
@@ -1200,9 +1262,9 @@ export default function BlindtestRoomClient({
                   <button
                     type="button"
                     onClick={handleNextTrack}
-                    disabled={submitting || (!everyoneAnsweredThisTrack && timeLeft > 0)}
+                    disabled={submitting || !canAdvance}
                     className="btn-primary"
-                    title={!everyoneAnsweredThisTrack && timeLeft > 0 ? `Encore ${timeLeft}s…` : ""}
+                    title={!canAdvance ? `Encore ${timeLeft}s…` : ""}
                   >
                     {submitting ? (
                       <Loader2 size={14} className="animate-spin" />
@@ -1224,10 +1286,10 @@ export default function BlindtestRoomClient({
         )}
 
         {/* Spectator view while the round is in progress */}
-        {phase === "playing" && isSpectator && (
+        {phase === "playing" && isSpectator && !(canReveal && roundReady) && (
           <div className="flex flex-col md:flex-row gap-8 items-center">
             <div className="relative h-44 w-44 shrink-0 rounded-xl overflow-hidden bg-[color:var(--surface-2)]">
-              {track.coverUrl && (
+              {hint === "cover" && track.coverUrl && (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img
                   src={track.coverUrl}
@@ -1286,14 +1348,14 @@ export default function BlindtestRoomClient({
           </div>
         )}
 
-        {/* Spectator view after they submitted (shouldn't happen since spectators cannot play),
-            but show a calm "waiting" state if the round is in revealed phase for a spectator. */}
-        {phase === "revealed" && isSpectator && (
+        {isSpectator && canReveal && roundReady && (
           <div className="flex flex-col items-center gap-3 py-10">
             <p className="text-xs font-semibold uppercase tracking-wide text-[color:var(--accent)]">
               Mode spectateur
             </p>
-            <p className="text-sm text-[color:var(--muted)]">En attente du prochain morceau…</p>
+            <p className="text-center font-bold">
+              {track.title} · {track.artist}
+            </p>
           </div>
         )}
       </div>
@@ -1327,7 +1389,7 @@ export default function BlindtestRoomClient({
       {/* Host: timer + next track hint */}
       {isHost && phase === "revealed" && !everyoneAnsweredThisTrack && timeLeft > 0 && (
         <p className="text-center text-sm text-[color:var(--muted)]">
-          Le bouton &quot;Suivant&quot; sera disponible dans {timeLeft}s…
+          Encore {timeLeft}s pour répondre…
         </p>
       )}
 
