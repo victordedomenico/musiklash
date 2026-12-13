@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import prisma from "@/lib/prisma";
 import { createClient } from "@/lib/supabase/server";
-import SectionHeader from "@/components/ui/SectionHeader";
+import ModeHero from "@/components/ui/ModeHero";
 import NewRoomForm from "./NewRoomForm";
 
 export const metadata = { title: "Créer une room Stream Clash — MusiKlash" };
@@ -42,9 +42,11 @@ export default async function NewStreamClashRoomPage({
 
   return (
     <div className="page-shell max-w-lg py-12">
-      <SectionHeader
+      <ModeHero
+        mode="streamclash"
         title="Créer une room Stream Clash"
         subtitle="Configure la partie — un lien d'invitation sera généré."
+        meta={["Multijoueur"]}
       />
       <div className="mt-8">
         <NewRoomForm scId={sc.id} scTitle={sc.title} />

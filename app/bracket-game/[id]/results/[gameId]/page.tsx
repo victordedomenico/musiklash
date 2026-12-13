@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import prisma from "@/lib/prisma";
 import BracketGame from "@/components/BracketGame";
 import { isValidSize, type Vote } from "@/lib/bracket";
-import SectionHeader from "@/components/ui/SectionHeader";
+import ModeHero from "@/components/ui/ModeHero";
 
 export const metadata = {
   title: "Résultats du bracket — MusiKlash",
@@ -67,16 +67,13 @@ export default async function BracketGameResultsPage({
 
   return (
     <div className="page-shell max-w-3xl py-10">
-      <div className="mb-6">
-        <SectionHeader
-          title={bracket.title}
-          subtitle={
-            bracket.theme
-              ? `${bracket.theme} · Partie du ${game.createdAt.toLocaleDateString("fr-FR")}`
-              : `Partie du ${game.createdAt.toLocaleDateString("fr-FR")}`
-          }
-        />
-      </div>
+      <ModeHero
+        mode="bracket"
+        kicker="Bracket · Résultats"
+        title={bracket.title}
+        subtitle={bracket.theme ?? undefined}
+        meta={[`Partie du ${game.createdAt.toLocaleDateString("fr-FR")}`]}
+      />
 
       <BracketGame
         bracketId={bracket.id}

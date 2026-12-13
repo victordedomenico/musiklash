@@ -1,5 +1,5 @@
 import CreateStreamClashForm from "./CreateStreamClashForm";
-import SectionHeader from "@/components/ui/SectionHeader";
+import ModeHero from "@/components/ui/ModeHero";
 
 export const metadata = { title: "Créer un Stream Clash — MusiKlash" };
 
@@ -13,24 +13,17 @@ export default async function CreateStreamClashPage({
 
   return (
     <div className="page-shell py-12">
-      <SectionHeader
+      <ModeHero
+        mode="streamclash"
+        size="lg"
+        back={{ href: "/create", label: "Tous les modes" }}
         title="Créer un Stream Clash"
         subtitle={
           resolvedMode === "multi"
             ? "Sélectionne les morceaux — les joueurs devront deviner lequel est le plus populaire en temps réel."
             : "Sélectionne les morceaux — devine lequel est le plus populaire sur Deezer."
         }
-        right={
-          <span
-            className={`rounded-full px-3 py-1.5 text-xs font-bold ${
-              resolvedMode === "multi"
-                ? "bg-blue-500/15 text-blue-400"
-                : "bg-emerald-500/15 text-emerald-400"
-            }`}
-          >
-            {resolvedMode === "multi" ? "Multijoueur" : "Solo"}
-          </span>
-        }
+        meta={[resolvedMode === "multi" ? "Multijoueur" : "Solo"]}
       />
       <div className="mt-8">
         <CreateStreamClashForm mode={resolvedMode} />

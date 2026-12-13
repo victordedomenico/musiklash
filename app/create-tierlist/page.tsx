@@ -1,5 +1,5 @@
 import CreateTierlistForm from "./CreateTierlistForm";
-import SectionHeader from "@/components/ui/SectionHeader";
+import ModeHero from "@/components/ui/ModeHero";
 import { getI18n } from "@/lib/i18n";
 
 export const metadata = { title: "Créer une tierlist — MusiKlash" };
@@ -13,9 +13,13 @@ export default async function CreateTierlistPage({
   const { t } = await getI18n();
   return (
     <div className="page-shell py-12">
-      <SectionHeader
+      <ModeHero
+        mode="tierlist"
+        size="lg"
+        back={{ href: "/create", label: "Tous les modes" }}
         title="Créer une tierlist"
         subtitle="Sélectionne les morceaux à classer, de S+ à F."
+        meta={[mode === "multi" ? "Multijoueur" : "Solo"]}
       />
       <div className="mt-8">
         <CreateTierlistForm

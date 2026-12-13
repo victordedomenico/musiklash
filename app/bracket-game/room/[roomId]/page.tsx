@@ -4,7 +4,7 @@ import { getGuestIdentityFromCookies } from "@/lib/guest";
 import prisma from "@/lib/prisma";
 import { getBracketRoomSnapshot } from "@/lib/collaborative-room";
 import { getI18n } from "@/lib/i18n";
-import SectionHeader from "@/components/ui/SectionHeader";
+import ModeHero from "@/components/ui/ModeHero";
 import MultiplayerRoomDeparture from "@/components/MultiplayerRoomDeparture";
 import BracketRoomClient from "./BracketRoomClient";
 
@@ -30,10 +30,12 @@ export default async function BracketRoomPage({ params }: { params: Promise<{ ro
   return (
     <div className="page-shell max-w-3xl py-10">
       <MultiplayerRoomDeparture roomId={room.id} kind="bracket" isHost={room.hostId === playerId} />
-      <div className="mb-6">
-        <SectionHeader title={room.bracket.title} subtitle={t.multiplayerRoom.bracketSubtitle} />
-        <p className="mt-1 text-sm text-[color:var(--muted)]">{t.multiplayerRoom.bracketRule}</p>
-      </div>
+      <ModeHero
+        mode="bracket"
+        title={room.bracket.title}
+        subtitle={t.multiplayerRoom.bracketRule}
+        meta={[t.multiplayerRoom.bracketSubtitle]}
+      />
       <BracketRoomClient
         initialRoom={room}
         userId={playerId}

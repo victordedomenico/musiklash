@@ -4,7 +4,7 @@ import { getGuestIdentityFromCookies } from "@/lib/guest";
 import { getBlindtestRoomSnapshot } from "@/lib/blindtest-room";
 import prisma from "@/lib/prisma";
 import BlindtestRoomClient from "./BlindtestRoomClient";
-import SectionHeader from "@/components/ui/SectionHeader";
+import ModeHero from "@/components/ui/ModeHero";
 
 export const dynamic = "force-dynamic";
 
@@ -56,13 +56,14 @@ export default async function BlindtestRoomPage({
 
   return (
     <div className="page-shell max-w-3xl py-10">
-      <div className="mb-6">
-        <SectionHeader title={room.blindtest.title} />
-        <p className="mt-1 text-sm text-[color:var(--muted)]">
-          {room.blindtest.tracks.length} morceau{room.blindtest.tracks.length > 1 ? "x" : ""} ·
-          Blindtest multijoueur
-        </p>
-      </div>
+      <ModeHero
+        mode="blindtest"
+        title={room.blindtest.title}
+        meta={[
+          `${room.blindtest.tracks.length} morceau${room.blindtest.tracks.length > 1 ? "x" : ""}`,
+          "Multijoueur",
+        ]}
+      />
       <BlindtestRoomClient initialRoom={room} userId={playerId} username={username} />
     </div>
   );

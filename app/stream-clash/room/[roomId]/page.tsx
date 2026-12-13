@@ -3,7 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { getGuestIdentityFromCookies } from "@/lib/guest";
 import { getStreamClashRoomSnapshot } from "@/lib/stream-clash-room";
 import prisma from "@/lib/prisma";
-import SectionHeader from "@/components/ui/SectionHeader";
+import ModeHero from "@/components/ui/ModeHero";
 import StreamClashRoomClient from "./StreamClashRoomClient";
 
 export const dynamic = "force-dynamic";
@@ -54,18 +54,19 @@ export default async function StreamClashRoomPage({
 
   return (
     <div className="page-shell max-w-3xl py-10">
-      <div className="mb-6">
-        <SectionHeader title={room.streamClash.title} />
-        <p className="mt-1 text-sm text-[color:var(--muted)]">
-          {room.streamClash.tracks.length} morceau{room.streamClash.tracks.length > 1 ? "x" : ""} ·
-          Stream Clash multijoueur ·{" "}
-          {room.difficulty === "easy"
+      <ModeHero
+        mode="streamclash"
+        title={room.streamClash.title}
+        meta={[
+          `${room.streamClash.tracks.length} morceau${room.streamClash.tracks.length > 1 ? "x" : ""}`,
+          "Multijoueur",
+          room.difficulty === "easy"
             ? "Facile"
             : room.difficulty === "normal"
               ? "Normal"
-              : "Difficile"}
-        </p>
-      </div>
+              : "Difficile",
+        ]}
+      />
       <StreamClashRoomClient initialRoom={room} userId={playerId} username={username} />
     </div>
   );

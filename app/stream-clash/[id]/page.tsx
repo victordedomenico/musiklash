@@ -1,9 +1,9 @@
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import type { Metadata } from "next";
-import { Music, Play, Users, ArrowLeft } from "lucide-react";
+import { Music, Play, Users } from "lucide-react";
 import prisma from "@/lib/prisma";
-import SectionHeader from "@/components/ui/SectionHeader";
+import ModeHero from "@/components/ui/ModeHero";
 import { buildPageMetadata } from "@/lib/seo";
 
 export const dynamic = "force-dynamic";
@@ -40,14 +40,13 @@ export default async function StreamClashPage({ params }: { params: Promise<{ id
 
   return (
     <div className="page-shell max-w-2xl py-10">
-      <Link
-        href="/create-stream-clash"
-        className="mb-6 inline-flex items-center gap-1.5 text-sm text-[color:var(--muted)] hover:text-[color:var(--foreground)]"
-      >
-        <ArrowLeft size={14} /> Créer un autre
-      </Link>
-
-      <SectionHeader title={sc.title} subtitle={`${sc.tracks.length} morceaux · Stream Clash`} />
+      <ModeHero
+        mode="streamclash"
+        back={{ href: "/create-stream-clash", label: "Créer un autre" }}
+        title={sc.title}
+        subtitle="Devine quel morceau est le plus écouté sur Deezer."
+        meta={[`${sc.tracks.length} morceaux`]}
+      />
 
       {/* Actions */}
       <div className="mt-6 flex flex-wrap gap-3">

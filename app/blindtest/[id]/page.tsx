@@ -1,10 +1,11 @@
 import { readBlindtestSettings } from "@/lib/blindtest-settings";
 import { notFound } from "next/navigation";
 import Link from "next/link";
+import ModeHero from "@/components/ui/ModeHero";
 import type { Metadata } from "next";
 import prisma from "@/lib/prisma";
 import { createBlindtestRoom } from "../room/new/actions";
-import { User, Users, ArrowRight, Music, Zap } from "lucide-react";
+import { User, Users, ArrowRight, Zap } from "lucide-react";
 import { buildPageMetadata } from "@/lib/seo";
 
 export const dynamic = "force-dynamic";
@@ -117,25 +118,21 @@ export default async function BlindtestPage({
 
   return (
     <div className="page-shell max-w-4xl py-10">
-      {/* Header */}
-      <div className="mb-10 text-center">
-        <div
-          className="mx-auto mb-5 inline-flex h-16 w-16 items-center justify-center rounded-2xl"
-          style={{ background: "var(--accent-dim)" }}
-        >
-          <Music size={28} style={{ color: "var(--accent)" }} />
-        </div>
-        <h1 className="text-4xl font-black">{blindtest.title}</h1>
-        <p className="mt-2 text-[color:var(--muted)]">
-          {trackCount} morceau{trackCount > 1 ? "x" : ""} ·{" "}
-          {readBlindtestSettings(blindtest.settings).listenSeconds} secondes par morceau
-        </p>
+      <ModeHero
+        mode="blindtest"
+        title={blindtest.title}
+        subtitle="Écoute les extraits et trouve le titre et l’artiste le plus vite possible."
+        meta={[
+          `${trackCount} morceau${trackCount > 1 ? "x" : ""}`,
+          `${readBlindtestSettings(blindtest.settings).listenSeconds} s par morceau`,
+        ]}
+      >
         {multi === "unavailable" ? (
           <p className="mt-3 text-sm text-amber-300">
             Le mode multijoueur est indisponible avec le schéma de base de données actuel.
           </p>
         ) : null}
-      </div>
+      </ModeHero>
 
       {/* Mode cards */}
       <div className="grid grid-cols-1 gap-6 md:grid-cols-2">

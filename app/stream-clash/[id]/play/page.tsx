@@ -2,7 +2,7 @@ import { notFound, redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { getGuestIdentityFromCookies } from "@/lib/guest";
 import prisma from "@/lib/prisma";
-import SectionHeader from "@/components/ui/SectionHeader";
+import ModeHero from "@/components/ui/ModeHero";
 import StreamClashPlayer from "./StreamClashPlayer";
 import { createSession } from "./actions";
 import type { StreamClashDifficulty } from "@/lib/stream-clash";
@@ -74,13 +74,15 @@ export default async function StreamClashPlayPage({
 
   return (
     <div className="page-shell max-w-2xl py-10">
-      <div className="mb-6">
-        <SectionHeader title={sc.title} />
-        <p className="mt-1 text-sm text-[color:var(--muted)]">
-          {difficulty === "easy" ? "Facile" : difficulty === "normal" ? "Normal" : "Difficile"} ·{" "}
-          {totalRounds} manches · Stream Clash
-        </p>
-      </div>
+      <ModeHero
+        mode="streamclash"
+        title={sc.title}
+        meta={[
+          difficulty === "easy" ? "Facile" : difficulty === "normal" ? "Normal" : "Difficile",
+          `${totalRounds} manches`,
+          "Solo",
+        ]}
+      />
       <StreamClashPlayer
         streamClashId={id}
         sessionId={sessionId}

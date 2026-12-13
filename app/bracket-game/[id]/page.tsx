@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import prisma from "@/lib/prisma";
 import BracketGame from "@/components/BracketGame";
 import { isValidSize } from "@/lib/bracket";
-import SectionHeader from "@/components/ui/SectionHeader";
+import ModeHero from "@/components/ui/ModeHero";
 import { buildPageMetadata } from "@/lib/seo";
 
 export async function generateMetadata({
@@ -84,9 +84,12 @@ export default async function BracketGamePage({
 
   return (
     <div className="page-shell max-w-3xl py-10">
-      <div className="mb-6">
-        <SectionHeader title={bracket.title} subtitle={bracket.theme ?? undefined} />
-      </div>
+      <ModeHero
+        mode="bracket"
+        title={bracket.title}
+        subtitle={bracket.theme ?? undefined}
+        meta={[`${tracks.length} titres`, "Solo"]}
+      />
 
       <BracketGame
         bracketId={bracket.id}

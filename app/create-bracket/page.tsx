@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import CreateBracketForm from "./CreateBracketForm";
-import SectionHeader from "@/components/ui/SectionHeader";
+import ModeHero from "@/components/ui/ModeHero";
 import { getI18n } from "@/lib/i18n";
 
 export const metadata: Metadata = {
@@ -16,9 +16,13 @@ export default async function CreateBracketPage({
   const { t } = await getI18n();
   return (
     <div className="page-shell py-12">
-      <SectionHeader
+      <ModeHero
+        mode="bracket"
+        size="lg"
+        back={{ href: "/create", label: "Tous les modes" }}
         title="Créer un bracket"
         subtitle="Transforme ta sélection musicale en tournoi éliminatoire morceau par morceau."
+        meta={[mode === "multi" ? "Multijoueur" : "Solo"]}
       />
       <div className="mt-8">
         <CreateBracketForm

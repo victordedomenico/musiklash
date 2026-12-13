@@ -3,7 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { getGuestIdentityFromCookies } from "@/lib/guest";
 import { getSmashPassRoomSnapshot } from "@/lib/smash-pass-room";
 import prisma from "@/lib/prisma";
-import SectionHeader from "@/components/ui/SectionHeader";
+import ModeHero from "@/components/ui/ModeHero";
 import SmashPassRoomClient from "./SmashPassRoomClient";
 
 export const dynamic = "force-dynamic";
@@ -54,11 +54,14 @@ export default async function SmashPassRoomPage({
 
   return (
     <div className="page-shell max-w-2xl py-10">
-      <SectionHeader title={room.smashPass.title} />
-      <p className="mt-1 mb-6 text-sm text-[color:var(--muted)]">
-        {room.smashPass.items.length} élément
-        {room.smashPass.items.length > 1 ? "s" : ""} · Smash or Pass multijoueur
-      </p>
+      <ModeHero
+        mode="smashpass"
+        title={room.smashPass.title}
+        meta={[
+          `${room.smashPass.items.length} élément${room.smashPass.items.length > 1 ? "s" : ""}`,
+          "Multijoueur",
+        ]}
+      />
       <SmashPassRoomClient initialRoom={room} userId={playerId} username={username} />
     </div>
   );

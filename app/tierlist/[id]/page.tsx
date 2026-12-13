@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import prisma from "@/lib/prisma";
 import TierlistPlayer from "./TierlistPlayer";
 import type { TierItem } from "@/components/TierlistBoard";
-import SectionHeader from "@/components/ui/SectionHeader";
+import ModeHero from "@/components/ui/ModeHero";
 import { getI18n } from "@/lib/i18n";
 import { createClient } from "@/lib/supabase/server";
 import { getGuestIdentityFromCookies } from "@/lib/guest";
@@ -95,10 +95,14 @@ export default async function TierlistPage({
 
   return (
     <div className="page-shell max-w-5xl py-10">
-      <div className="mb-6">
-        <SectionHeader title={tl.title} subtitle={tl.theme ?? undefined} />
-        <p className="mt-1 text-xs text-[color:var(--muted)]">{t.tierlistPage.helper}</p>
-      </div>
+      <ModeHero
+        mode="tierlist"
+        title={tl.title}
+        subtitle={tl.theme ?? undefined}
+        meta={[`${tracks.length} titres`]}
+      >
+        <p className="mt-3 text-xs text-[color:var(--muted)]">{t.tierlistPage.helper}</p>
+      </ModeHero>
 
       <TierlistPlayer
         tierlistId={tl.id}
