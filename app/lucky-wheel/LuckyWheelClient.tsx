@@ -8,7 +8,15 @@ import { useSoundFx } from "@/lib/use-sound-fx";
 
 // ─── Game modes ───────────────────────────────────────────────────────────────
 
-type ModeId = "bracket" | "tierlist" | "blindtest" | "battle-feat" | "smash-pass" | "stream-clash";
+type ModeId =
+  | "bracket"
+  | "tierlist"
+  | "blindtest"
+  | "battle-feat"
+  | "smash-pass"
+  | "stream-clash"
+  | "moodtrack"
+  | "rewind";
 
 type GameModeItem = {
   id: ModeId;
@@ -38,6 +46,8 @@ const BASE_MODES: Omit<GameModeItem, "description">[] = [
     color: "#1db954",
     href: "/create-stream-clash",
   },
+  { id: "moodtrack", label: "Moodtrack", emoji: "🎬", color: "#b45309", href: "/moodtrack" },
+  { id: "rewind", label: "Rewind", emoji: "⏪", color: "#2563eb", href: "/rewind" },
 ];
 
 // ─── Canvas drawing ───────────────────────────────────────────────────────────
@@ -80,12 +90,12 @@ function drawWheel(canvas: HTMLCanvasElement, modes: GameModeItem[]) {
     ctx.textAlign = "right";
     ctx.shadowColor = "rgba(0,0,0,0.6)";
     ctx.shadowBlur = 3;
-    ctx.fillText(modes[i].label, textX, 5);
+    ctx.fillText(modes[i].label, textX, 5, radius * 0.48);
 
     ctx.shadowBlur = 0;
     ctx.font = "22px system-ui, sans-serif";
     ctx.textAlign = "center";
-    ctx.fillText(modes[i].emoji, radius * 0.42, 8);
+    ctx.fillText(modes[i].emoji, radius * 0.31, 8);
 
     ctx.restore();
   }

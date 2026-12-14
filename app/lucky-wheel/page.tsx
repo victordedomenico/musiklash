@@ -5,7 +5,7 @@ import { getI18n } from "@/lib/i18n";
 export const metadata: Metadata = {
   title: "Roue de la chance · MusiKlash",
   description:
-    "Tu sais pas à quoi jouer ? La roue tourne et choisit ton prochain mode de jeu au hasard parmi les six.",
+    "Tu sais pas à quoi jouer ? La roue tourne et choisit ton prochain mode de jeu au hasard.",
 };
 
 export default async function LuckyWheelPage() {
@@ -29,6 +29,8 @@ export default async function LuckyWheelPage() {
       "battle-feat": lw.battleFeatDesc,
       "smash-pass": lw.smashPassDesc,
       "stream-clash": lw.streamClashDesc,
+      moodtrack: lw.moodtrackDesc,
+      rewind: lw.rewindDesc,
     },
   };
 

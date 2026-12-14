@@ -5,7 +5,7 @@ import { getTrackInfo, searchTracks } from "@/lib/deezer";
 import { sanitizeTrackForClient } from "@/lib/deezer-sanitize";
 import { createClient } from "@/lib/supabase/server";
 import { getGuestIdentityFromCookies } from "@/lib/guest";
-import { getOneHitPanel } from "@/lib/one-hit";
+import { getOneHitPanel, parseRewindFilters } from "@/lib/one-hit";
 import {
   ONE_HIT_YEARS,
   SITUATION_SETS,
@@ -22,7 +22,11 @@ export function getCommunityRoundKey(round: CommunityRound) {
     return `situations:${round.situation}`;
   }
   if (round?.mode === "one-hit" && ONE_HIT_YEARS.includes(round.year)) {
-    return `one-hit:${round.year}`;
+    const filters = parseRewindFilters(round.lang, round.genres);
+    if (!filters || getOneHitPanel(round.year, filters).length === 0) return null;
+    // Unfiltered English ballots keep their historical key so existing votes still count.
+    if (filters.lang === "en" && filters.genres.length === 0) return `one-hit:${round.year}`;
+    return `one-hit:${filters.lang}:${filters.genres.join("+") || "all"}:${round.year}`;
   }
   return null;
 }
@@ -68,8 +72,10 @@ export async function getCommunityResult(
   };
 }
 
-export function getOneHitTrack(year: number, key: string) {
-  return getOneHitPanel(year).find((track) => track.key === key);
+export function getOneHitTrack(round: Extract<CommunityRound, { mode: "one-hit" }>, key: string) {
+  const filters = parseRewindFilters(round.lang, round.genres);
+  if (!filters) return undefined;
+  return getOneHitPanel(round.year, filters).find((track) => track.key === key);
 }
 
 export async function getSituationTrack(key: string) {
@@ -99,7 +105,11 @@ const ONE_HIT_DEEZER_TITLES: Record<string, string> = {
   "Independent Women Part I": "Independent Women, Pt. 1",
 };
 
-export async function findOneHitAudio(track: CommunityTrack) {
+export async function findOneHitAudio(track: CommunityTrack & { deezerId?: number | null }) {
+  if (track.deezerId) {
+    const info = await getTrackInfo(track.deezerId);
+    if (info?.preview) return { id: track.deezerId, preview: info.preview };
+  }
   const artistCredit = track.artist.split(/ Featuring /i)[0];
   const leadArtist = artistCredit.split(/ With | & | And | X |, | \+ /i)[0];
   const providerTitle = ONE_HIT_DEEZER_TITLES[track.title] ?? track.title;

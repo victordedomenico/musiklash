@@ -7,19 +7,23 @@ import {
   ArrowRight,
   Check,
   Clapperboard,
+  Languages,
   Pause,
   Play,
   Rewind,
   Search,
   Shuffle,
+  Tags,
   Trophy,
 } from "lucide-react";
 import { loadCommunityRound, loadOneHitAudio, voteCommunityRound } from "@/app/moodtrack/actions";
 import {
-  FIRST_ONE_HIT_YEAR,
   LAST_ONE_HIT_YEAR,
-  ONE_HIT_YEARS,
+  REWIND_LANGUAGES,
   SITUATION_SETS,
+  getRewindYears,
+  type RewindAvailability,
+  type RewindLanguage,
   type CommunityResult,
   type CommunityRound,
   type CommunityTrack,
@@ -28,6 +32,7 @@ import { useMusicPreview } from "@/lib/use-music-preview";
 import type { BracketPreviewSource } from "@/lib/bracket-preview-source";
 import { fetchTrackPreview } from "@/lib/deezer-preview-client";
 import MusicSourceAttribution from "@/components/MusicSourceAttribution";
+import { MUSIC_GENRES, type MusicGenre } from "@/lib/genres";
 import PreviewSourceSwitch from "@/components/PreviewSourceSwitch";
 import TrackPreviewBar from "@/components/TrackPreviewBar";
 import styles from "./CommunityMusicGame.module.css";
@@ -281,7 +286,7 @@ function RoundBallot({ round }: { round: CommunityRound }) {
       }
       const audio =
         round.mode === "one-hit"
-          ? await loadOneHitAudio(round.year, track.key)
+          ? await loadOneHitAudio(round, track.key)
           : { id: Number(track.key), preview: await fetchTrackPreview(Number(track.key)) };
       if (request !== audioRequest.current) return;
       if (audio?.preview) playDeezerUrl(track.key, track.title, audio.preview, audio.id);
@@ -484,19 +489,47 @@ function RoundBallot({ round }: { round: CommunityRound }) {
   );
 }
 
-const DECADES = Array.from(new Set(ONE_HIT_YEARS.map((year) => Math.floor(year / 10) * 10))).sort(
-  (a, b) => a - b,
-);
+function nearestYear(years: readonly number[], target: number) {
+  return years.reduce(
+    (best, year) => (Math.abs(year - target) < Math.abs(best - target) ? year : best),
+    years[0],
+  );
+}
 
-export function RewindGame() {
-  const [year, setYear] = useState(LAST_ONE_HIT_YEAR);
-  const [round, setRound] = useState<CommunityRound>({ mode: "one-hit", year: LAST_ONE_HIT_YEAR });
-  const chooseYear = (next: number) => {
-    const clamped = Math.min(LAST_ONE_HIT_YEAR, Math.max(FIRST_ONE_HIT_YEAR, next));
-    setYear(clamped);
-    setRound({ mode: "one-hit", year: clamped });
-  };
-  const decade = Math.floor(year / 10) * 10;
+export function RewindGame({
+  availability,
+  initialYear = LAST_ONE_HIT_YEAR,
+}: {
+  availability: RewindAvailability;
+  initialYear?: number;
+}) {
+  const [lang, setLang] = useState<RewindLanguage>("en");
+  const [genres, setGenres] = useState<MusicGenre[]>([]);
+  const [requestedYear, setRequestedYear] = useState(initialYear);
+
+  const years = getRewindYears(availability, lang, genres);
+  const year = years.length > 0 ? nearestYear(years, requestedYear) : null;
+  const yearIndex = year === null ? -1 : years.indexOf(year);
+  const decades = Array.from(new Set(years.map((item) => Math.floor(item / 10) * 10))).sort(
+    (a, b) => a - b,
+  );
+  const decade = year === null ? null : Math.floor(year / 10) * 10;
+  // Styles worth offering: those that fill a ballot on their own for a few years.
+  const genreOptions = MUSIC_GENRES.filter(
+    ({ value }) => getRewindYears(availability, lang, [value]).length >= 3,
+  );
+  const languageInfo = REWIND_LANGUAGES.find((item) => item.value === lang);
+
+  function toggleGenre(genre: MusicGenre) {
+    setGenres((current) =>
+      current.includes(genre) ? current.filter((item) => item !== genre) : [...current, genre].sort(),
+    );
+  }
+  function chooseLanguage(next: RewindLanguage) {
+    setLang(next);
+    setGenres([]);
+  }
+
   return (
     <div className={`page-shell ${styles.shell} ${styles.rewind}`}>
       <Link href="/create" className={styles.back}>
@@ -509,7 +542,8 @@ export function RewindGame() {
           </p>
           <h1>Un seul tube par année.</h1>
           <p>
-            Dix hits sortis la même année. Écoute-les, garde ton préféré, puis découvre les votes.
+            Jusqu’à dix hits sortis la même année. Écoute-les, garde ton préféré, puis découvre les
+            votes.
           </p>
         </div>
         <div className={styles.yearControl}>
@@ -518,25 +552,26 @@ export function RewindGame() {
             <button
               type="button"
               aria-label="Année précédente"
-              disabled={year === FIRST_ONE_HIT_YEAR}
-              onClick={() => chooseYear(year - 1)}
+              disabled={yearIndex <= 0}
+              onClick={() => setRequestedYear(years[yearIndex - 1])}
             >
               <ArrowLeft size={20} />
             </button>
             <select
               id="rewind-year"
-              value={year}
-              onChange={(event) => chooseYear(Number(event.target.value))}
+              value={year ?? ""}
+              disabled={year === null}
+              onChange={(event) => setRequestedYear(Number(event.target.value))}
             >
-              {ONE_HIT_YEARS.map((option) => (
+              {years.map((option) => (
                 <option key={option}>{option}</option>
               ))}
             </select>
             <button
               type="button"
               aria-label="Année suivante"
-              disabled={year === LAST_ONE_HIT_YEAR}
-              onClick={() => chooseYear(year + 1)}
+              disabled={yearIndex < 0 || yearIndex >= years.length - 1}
+              onClick={() => setRequestedYear(years[yearIndex + 1])}
             >
               <ArrowRight size={20} />
             </button>
@@ -544,39 +579,109 @@ export function RewindGame() {
           <button
             type="button"
             className={styles.shuffle}
-            onClick={() =>
-              chooseYear(ONE_HIT_YEARS[Math.floor(Math.random() * ONE_HIT_YEARS.length)])
-            }
+            disabled={years.length === 0}
+            onClick={() => setRequestedYear(years[Math.floor(Math.random() * years.length)])}
           >
             <Shuffle size={15} /> Année au hasard
           </button>
         </div>
       </header>
-      <nav className={styles.chips} aria-label="Choisir une décennie">
-        {DECADES.map((item) => (
-          <button
-            key={item}
-            type="button"
-            aria-pressed={decade === item}
-            onClick={() => chooseYear(decade === item ? year : item + (year % 10))}
-          >
-            {String(item).slice(2)}s
-          </button>
-        ))}
-      </nav>
-      <RoundBallot key={year} round={round} />
+
+      <section className={styles.filters} aria-label="Personnaliser Rewind">
+        <div className={styles.filterRow}>
+          <span className={styles.filterLabel}>
+            <Languages size={15} /> Langue
+          </span>
+          <div className={styles.segmented} role="group" aria-label="Langue des morceaux">
+            {REWIND_LANGUAGES.map((item) => (
+              <button
+                key={item.value}
+                type="button"
+                aria-pressed={lang === item.value}
+                onClick={() => chooseLanguage(item.value)}
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
+        </div>
+        <div className={styles.filterRow}>
+          <span className={styles.filterLabel}>
+            <Tags size={15} /> Styles
+          </span>
+          <div className={styles.chips} role="group" aria-label="Styles de musique">
+            <button type="button" aria-pressed={genres.length === 0} onClick={() => setGenres([])}>
+              Tous
+            </button>
+            {genreOptions.map(({ value, fr }) => (
+              <button
+                key={value}
+                type="button"
+                aria-pressed={genres.includes(value)}
+                onClick={() => toggleGenre(value)}
+              >
+                {fr}
+              </button>
+            ))}
+          </div>
+        </div>
+        <p className={styles.filterNote}>
+          {years.length > 0
+            ? `${years.length} année${years.length > 1 ? "s" : ""} disponible${years.length > 1 ? "s" : ""}`
+            : "Aucune année n’a assez de titres pour ces styles."}
+          {languageInfo ? ` · Source : ${languageInfo.source}` : ""}
+        </p>
+      </section>
+
+      {decades.length > 1 && (
+        <nav className={styles.chips} aria-label="Choisir une décennie">
+          {decades.map((item) => (
+            <button
+              key={item}
+              type="button"
+              aria-pressed={decade === item}
+              onClick={() =>
+                setRequestedYear(
+                  nearestYear(
+                    years.filter((option) => Math.floor(option / 10) * 10 === item),
+                    item + ((year ?? item) % 10),
+                  ),
+                )
+              }
+            >
+              {String(item).slice(2)}s
+            </button>
+          ))}
+        </nav>
+      )}
+      {year !== null ? (
+        <RoundBallot
+          key={`${lang}:${genres.join("+")}:${year}`}
+          round={{ mode: "one-hit", year, lang, genres }}
+        />
+      ) : (
+        <p className={styles.emptyFilters}>
+          Essaie un autre style, ou plusieurs à la fois, pour trouver assez de tubes.
+        </p>
+      )}
     </div>
   );
 }
 
-export function MoodtrackGame() {
-  const [setIndex, setSetIndex] = useState(0);
-  const [promptIndex, setPromptIndex] = useState(0);
+export function MoodtrackGame({
+  initialSetIndex = 0,
+  initialPromptIndex = 0,
+}: {
+  initialSetIndex?: number;
+  initialPromptIndex?: number;
+}) {
+  const [setIndex, setSetIndex] = useState(initialSetIndex);
+  const [promptIndex, setPromptIndex] = useState(initialPromptIndex);
   const set = SITUATION_SETS[setIndex];
   const prompt = set.prompts[promptIndex];
   const [round, setRound] = useState<CommunityRound>({
     mode: "situations",
-    situation: SITUATION_SETS[0].prompts[0].id,
+    situation: prompt.id,
   });
   function choosePrompt(nextSet: number, nextPrompt: number) {
     setSetIndex(nextSet);

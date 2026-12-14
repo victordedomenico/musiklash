@@ -1,5 +1,6 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
 import prisma from "@/lib/prisma";
 import { resolvePlayerIdentity } from "@/lib/guest";
 import {
@@ -10,13 +11,18 @@ import {
   getOneHitTrack,
   getSituationTrack,
 } from "@/lib/community-music-server";
-import { getOneHitPanel } from "@/lib/one-hit";
+import { getOneHitPanel, parseRewindFilters } from "@/lib/one-hit";
 import { ONE_HIT_YEARS, type CommunityRound } from "@/lib/community-music";
 
 export async function loadCommunityRound(round: CommunityRound) {
   const roundKey = getCommunityRoundKey(round);
   if (!roundKey) return { error: "Cette manche n’existe pas." };
-  const tracks = round.mode === "one-hit" ? getOneHitPanel(round.year) : [];
+  const tracks =
+    round.mode === "one-hit"
+      ? getOneHitPanel(round.year, parseRewindFilters(round.lang, round.genres) ?? {}).map(
+          ({ key, title, artist }) => ({ key, title, artist }),
+        )
+      : [];
   try {
     const playerId = await getCommunityPlayer();
     const result = playerId ? await getCommunityResult(roundKey, playerId) : null;
@@ -43,7 +49,7 @@ export async function voteCommunityRound(round: CommunityRound, trackKey: string
 
     const track =
       round.mode === "one-hit"
-        ? getOneHitTrack(round.year, trackKey)
+        ? getOneHitTrack(round, trackKey)
         : await getSituationTrack(trackKey);
     if (!track) return { error: "Ce titre est indisponible pour cette manche." };
 
@@ -61,6 +67,7 @@ export async function voteCommunityRound(round: CommunityRound, trackKey: string
       ],
       skipDuplicates: true,
     });
+    revalidatePath("/my-library");
     const result = await getCommunityResult(roundKey, playerId);
     return result ? { result } : { error: "Impossible de retrouver ton vote. Réessaie." };
   } catch (error) {
@@ -69,9 +76,16 @@ export async function voteCommunityRound(round: CommunityRound, trackKey: string
   }
 }
 
-export async function loadOneHitAudio(year: number, key: string) {
-  if (!ONE_HIT_YEARS.includes(year) || typeof key !== "string" || key.length !== 64) return null;
-  const track = getOneHitTrack(year, key);
+export async function loadOneHitAudio(round: CommunityRound, key: string) {
+  if (
+    round?.mode !== "one-hit" ||
+    !ONE_HIT_YEARS.includes(round.year) ||
+    typeof key !== "string" ||
+    key.length !== 64
+  ) {
+    return null;
+  }
+  const track = getOneHitTrack(round, key);
   if (!track) return null;
   try {
     return await findOneHitAudio(track);

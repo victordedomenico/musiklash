@@ -173,10 +173,11 @@
 }
 
 .yearDial {
-  display: flex;
-  align-items: stretch;
+  display: grid;
+  grid-template-columns: 2.75rem minmax(4.25rem, 1fr) 2.75rem;
+  min-height: 2.75rem;
   overflow: hidden;
-  border-radius: 1.1rem;
+  border-radius: 0.8rem;
   background: var(--game-color);
   color: var(--game-ink);
   box-shadow: 0 14px 40px -18px var(--game-color);
@@ -185,7 +186,6 @@
 .yearDial button {
   display: grid;
   place-items: center;
-  padding-inline: 0.9rem;
   transition: background 0.15s;
 }
 .yearDial button:disabled {
@@ -197,16 +197,22 @@
 }
 .yearDial select {
   appearance: none;
-  padding: 0.55rem 0.4rem;
+  min-width: 0;
+  padding: 0;
   background: transparent;
   color: inherit;
   text-align: center;
   text-align-last: center;
-  font-size: clamp(2.2rem, 6vw, 3.2rem);
-  font-weight: 950;
-  letter-spacing: -0.05em;
+  font-size: 1.25rem;
+  font-weight: 800;
+  line-height: 1.2;
   font-variant-numeric: tabular-nums;
   cursor: pointer;
+}
+
+.yearDial :is(button, select):focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -3px;
 }
 
 .shuffle {
@@ -266,6 +272,101 @@
   border-color: var(--game-color);
   background: var(--game-color);
   color: var(--game-ink);
+}
+
+/* ---------- Rewind filters ---------- */
+
+.filters {
+  display: grid;
+  gap: 0.75rem;
+  margin-top: 1rem;
+  padding: 1rem 1.1rem;
+  border: 1px solid var(--border);
+  border-radius: 1.1rem;
+  background: var(--surface);
+}
+
+.filterRow {
+  display: grid;
+  grid-template-columns: 6.5rem minmax(0, 1fr);
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.filterLabel {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  color: var(--muted-strong);
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.filters .chips {
+  flex-wrap: wrap;
+  overflow: visible;
+  padding: 0;
+}
+
+.segmented {
+  display: inline-flex;
+  justify-self: start;
+  gap: 0.25rem;
+  padding: 0.25rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface-2);
+}
+.segmented button {
+  padding: 0.45rem 1rem;
+  border-radius: 999px;
+  color: var(--muted-strong);
+  font-size: 0.86rem;
+  font-weight: 750;
+  transition:
+    background 0.15s,
+    color 0.15s;
+}
+.segmented button:hover {
+  color: var(--foreground);
+}
+.segmented button[aria-pressed="true"] {
+  background: var(--game-color);
+  color: var(--game-ink);
+}
+.segmented button:focus-visible,
+.chips button:focus-visible {
+  outline: 2px solid var(--game-color);
+  outline-offset: 2px;
+}
+
+.filterNote {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+.emptyFilters {
+  margin-top: 1.25rem;
+  padding: 2rem 1.25rem;
+  border: 1px dashed var(--border-strong);
+  border-radius: 1.1rem;
+  color: var(--muted-strong);
+  text-align: center;
+}
+
+.shuffle:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+@media (max-width: 560px) {
+  .filterRow {
+    grid-template-columns: 1fr;
+    gap: 0.45rem;
+  }
 }
 
 /* ---------- Moodtrack scene actions ---------- */
@@ -659,11 +760,5 @@
 @media (max-width: 640px) {
   .hero {
     align-items: stretch;
-  }
-  .yearControl {
-    width: 100%;
-  }
-  .yearDial select {
-    flex: 1;
   }
 }

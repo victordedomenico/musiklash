@@ -398,10 +398,11 @@ export const en: Dictionary = {
     battleFeatMySoloResultsLabel: "My solo / solo vs AI results",
     battleFeatMySoloResultsDesc: "Your latest BattleFeat solo games.",
     battleFeatMyMultiResultsDesc: "Your BattleFeat multiplayer rooms.",
+    noCommunityVotes: "You haven’t saved any votes in this mode yet.",
   },
   luckyWheel: {
     title: "I'm feeling lucky",
-    subtitle: "The wheel picks your next game mode at random from the six.",
+    subtitle: "The wheel picks your next game mode at random.",
     spinAriaLabel: "Spin the wheel",
     spinning: "Spinning…",
     respin: "Spin again",
@@ -415,5 +416,7 @@ export const en: Dictionary = {
     battleFeatDesc: "Link two artists through their collaborations.",
     smashPassDesc: "One track, one decision. Swipe in a second.",
     streamClashDesc: "Guess which track has the most streams.",
+    moodtrackDesc: "Pick the soundtrack for each situation and discover other players’ choices.",
+    rewindDesc: "Save your favorite hit from each year and see how other players voted.",
   },
 };

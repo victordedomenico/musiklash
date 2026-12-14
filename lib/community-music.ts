@@ -1,3 +1,5 @@
+import type { MusicGenre } from "@/lib/genres";
+
 export const SITUATION_SETS = [
   {
     id: "quotidien",
@@ -181,6 +183,50 @@ export const ONE_HIT_YEARS = Array.from(
   (_, index) => LAST_ONE_HIT_YEAR - index,
 );
 
+export const REWIND_LANGUAGES = [
+  { value: "en", label: "Anglais", source: "Billboard Hot 100" },
+  { value: "fr", label: "Français", source: "Top 50 France, titres francophones" },
+  { value: "es", label: "Espagnol", source: "Numéros 1 Espagne et Hot Latin Songs" },
+] as const;
+
+export type RewindLanguage = (typeof REWIND_LANGUAGES)[number]["value"];
+
+/** Smallest ballot worth playing: years with fewer matching hits are skipped. */
+export const REWIND_MIN_PANEL = 4;
+export const REWIND_PANEL_SIZE = 10;
+
+/** Hits per year and genre for one language ("_" counts every hit of the year). */
+export type RewindAvailability = Record<
+  RewindLanguage,
+  Record<number, Partial<Record<MusicGenre | "_", number>>>
+>;
+
+export function isRewindLanguage(value: unknown): value is RewindLanguage {
+  return REWIND_LANGUAGES.some((language) => language.value === value);
+}
+
+export function countRewindHits(
+  availability: RewindAvailability,
+  lang: RewindLanguage,
+  year: number,
+  genres: readonly MusicGenre[],
+) {
+  const counts = availability[lang]?.[year];
+  if (!counts) return 0;
+  if (genres.length === 0) return counts._ ?? 0;
+  return genres.reduce((total, genre) => total + (counts[genre] ?? 0), 0);
+}
+
+export function getRewindYears(
+  availability: RewindAvailability,
+  lang: RewindLanguage,
+  genres: readonly MusicGenre[],
+) {
+  return ONE_HIT_YEARS.filter(
+    (year) => countRewindHits(availability, lang, year, genres) >= REWIND_MIN_PANEL,
+  );
+}
+
 export type CommunityTrack = {
   key: string;
   title: string;
@@ -199,4 +245,4 @@ export type CommunityResult = {
 
 export type CommunityRound =
   | { mode: "situations"; situation: string }
-  | { mode: "one-hit"; year: number };
+  | { mode: "one-hit"; year: number; lang?: RewindLanguage; genres?: MusicGenre[] };

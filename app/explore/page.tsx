@@ -23,14 +23,13 @@ import {
   type SmashPassRoomSummary,
   type SmashPassSummary,
 } from "@/components/SmashPassExploreCard";
-import { Search } from "lucide-react";
+import { ArrowRight, Clapperboard, Rewind, Search } from "lucide-react";
 import { getI18n } from "@/lib/i18n";
 import { buildPageMetadata } from "@/lib/seo";
 
 export const metadata = buildPageMetadata({
   title: "Explorer les jeux musicaux",
-  description:
-    "Découvrez des brackets, tierlists, blindtests, défis BattleFeat et Stream Clash créés par la communauté MusiKlash.",
+  description: "Découvrez les jeux musicaux de la communauté MusiKlash, dont Moodtrack et Rewind.",
   path: "/explore",
 });
 
@@ -41,7 +40,9 @@ type Tab =
   | "blindtests"
   | "battlefeat"
   | "streamclash"
-  | "smashpass";
+  | "smashpass"
+  | "moodtrack"
+  | "rewind";
 
 type BattleFeatSoloChallengeDelegate = {
   findMany: (args: {
@@ -73,6 +74,8 @@ function parseTab(raw: string | undefined): Tab {
     "battlefeat",
     "streamclash",
     "smashpass",
+    "moodtrack",
+    "rewind",
   ] as const;
   return raw && (v as readonly string[]).includes(raw) ? (raw as Tab) : "all";
 }
@@ -98,16 +101,35 @@ export default async function ExplorePage({
   const { q, tab: rawTab, genre: rawGenre } = await searchParams;
   const tab = parseTab(rawTab);
   const term = q?.trim();
-  const genre: MusicGenre | null = rawGenre && isMusicGenre(rawGenre) ? rawGenre : null;
+  const isCommunityTab = tab === "moodtrack" || tab === "rewind";
+  const genre: MusicGenre | null =
+    !isCommunityTab && rawGenre && isMusicGenre(rawGenre) ? rawGenre : null;
   const { t, locale } = await getI18n();
   const e = t.explore;
+  const communityModes = [
+    {
+      key: "moodtrack",
+      label: "Moodtrack",
+      description: t.luckyWheel.moodtrackDesc,
+      Icon: Clapperboard,
+    },
+    { key: "rewind", label: "Rewind", description: t.luckyWheel.rewindDesc, Icon: Rewind },
+  ] as const;
+  const communityMatches = communityModes.filter(
+    ({ key, label, description }) =>
+      (tab === "all" || tab === key) &&
+      !genre &&
+      (!term || `${label} ${description}`.toLowerCase().includes(term.toLowerCase())),
+  );
 
   const exploreUrl = (overrides: { tab?: Tab; genre?: MusicGenre | null }) => {
     const nextTab = "tab" in overrides && overrides.tab ? overrides.tab : tab;
     const nextGenre = "genre" in overrides ? (overrides.genre ?? null) : genre;
     const params = new URLSearchParams({ tab: nextTab });
     if (term) params.set("q", term);
-    if (nextGenre) params.set("genre", nextGenre);
+    if (nextGenre && nextTab !== "moodtrack" && nextTab !== "rewind") {
+      params.set("genre", nextGenre);
+    }
     return `/explore?${params.toString()}`;
   };
 
@@ -532,25 +554,14 @@ export default async function ExplorePage({
   const hasAnySmashPass = smashPassList.length > 0 || smashPassRoomList.length > 0;
 
   const isEmpty =
-    tab === "all"
-      ? bracketList.length === 0 &&
-        tierlistList.length === 0 &&
-        blindtestList.length === 0 &&
-        blindtestRoomList.length === 0 &&
-        !hasAnyBattlefeat &&
-        !hasAnyStreamClash &&
-        !hasAnySmashPass
-      : tab === "battlefeat"
-        ? !hasAnyBattlefeat
-        : tab === "streamclash"
-          ? !hasAnyStreamClash
-          : tab === "smashpass"
-            ? !hasAnySmashPass
-            : tab === "brackets"
-              ? bracketList.length === 0
-              : tab === "tierlists"
-                ? tierlistList.length === 0
-                : blindtestList.length === 0 && blindtestRoomList.length === 0;
+    bracketList.length === 0 &&
+    tierlistList.length === 0 &&
+    blindtestList.length === 0 &&
+    blindtestRoomList.length === 0 &&
+    !hasAnyBattlefeat &&
+    !hasAnyStreamClash &&
+    !hasAnySmashPass &&
+    communityMatches.length === 0;
 
   const tabItems = [
     { key: "all" as const, label: e.tabAll },
@@ -560,6 +571,7 @@ export default async function ExplorePage({
     { key: "battlefeat" as const, label: e.tabBattlefeat },
     { key: "streamclash" as const, label: e.tabStreamClash },
     { key: "smashpass" as const, label: e.tabSmashPass },
+    ...communityModes,
   ];
 
   const gridClass =
@@ -578,7 +590,7 @@ export default async function ExplorePage({
             {e.subtitle}
           </p>
         </div>
-        <div className="inline-flex w-full gap-2 overflow-x-auto rounded-2xl border border-[color:var(--border)] bg-[color:var(--surface-2)] p-1 lg:w-auto lg:max-w-[min(100%,680px)]">
+        <div className="inline-flex w-full flex-wrap gap-2 rounded-2xl border border-[color:var(--border)] bg-[color:var(--surface-2)] p-1 lg:w-auto lg:max-w-[680px]">
           {tabItems.map((item) => {
             const active = tab === item.key;
             return (
@@ -613,25 +625,48 @@ export default async function ExplorePage({
         {genre ? <input type="hidden" name="genre" value={genre} /> : null}
       </form>
 
-      <div className="mt-4 flex flex-wrap gap-2">
-        <Link
-          href={exploreUrl({ genre: null })}
-          className="btn-chip no-underline"
-          data-active={genre === null}
-        >
-          {e.genreAll}
-        </Link>
-        {MUSIC_GENRES.map((g) => (
+      {!isCommunityTab && (
+        <div className="mt-4 flex flex-wrap gap-2">
           <Link
-            key={g.value}
-            href={exploreUrl({ genre: g.value })}
+            href={exploreUrl({ genre: null })}
             className="btn-chip no-underline"
-            data-active={genre === g.value}
+            data-active={genre === null}
           >
-            {g[locale]}
+            {e.genreAll}
           </Link>
-        ))}
-      </div>
+          {MUSIC_GENRES.map((g) => (
+            <Link
+              key={g.value}
+              href={exploreUrl({ genre: g.value })}
+              className="btn-chip no-underline"
+              data-active={genre === g.value}
+            >
+              {g[locale]}
+            </Link>
+          ))}
+        </div>
+      )}
+
+      {communityMatches.length > 0 && (
+        <div className={gridClass}>
+          {communityMatches.map(({ key, label, description, Icon }) => (
+            <Link
+              key={key}
+              href={`/${key}`}
+              className="card flex flex-col gap-3 p-5 transition-colors hover:border-[color:var(--accent)]"
+            >
+              <span className="flex items-center gap-2 text-lg font-bold">
+                <Icon size={20} aria-hidden /> {label}
+              </span>
+              <span className="text-sm text-[color:var(--muted)]">{description}</span>
+              <span className="mt-auto inline-flex items-center gap-2 text-sm font-semibold text-[color:var(--accent)]">
+                {t.luckyWheel.playMode.replace("{label}", label)}{" "}
+                <ArrowRight size={16} aria-hidden />
+              </span>
+            </Link>
+          ))}
+        </div>
+      )}
 
       {isEmpty ? (
         <div className="card mt-10 rounded-[26px] p-7 text-center sm:rounded-[30px] sm:p-10 lg:rounded-[34px] lg:p-14">
@@ -667,6 +702,10 @@ export default async function ExplorePage({
                   {e.createSmashPass}
                 </Link>
               </>
+            ) : isCommunityTab ? (
+              <Link href={`/explore?tab=${tab}`} className="btn-primary inline-flex">
+                {e.seeAll}
+              </Link>
             ) : tab === "smashpass" ? (
               <Link href="/create-smash-pass" className="btn-primary inline-flex">
                 {e.createSmashPass}

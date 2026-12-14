@@ -34,10 +34,11 @@ import {
   type SmashPassRoomSummary,
   type SmashPassSummary,
 } from "@/components/SmashPassExploreCard";
-import { Plus, Play } from "lucide-react";
+import { ArrowRight, Plus, Play } from "lucide-react";
 import { buildPageMetadata } from "@/lib/seo";
 import { getI18n } from "@/lib/i18n";
 import { roomResumeHref } from "@/lib/multiplayer-room-resume";
+import { ONE_HIT_YEARS, SITUATION_SETS } from "@/lib/community-music";
 
 export const metadata: Metadata = buildPageMetadata({
   title: "Ma bibliothèque",
@@ -54,7 +55,9 @@ type Tab =
   | "blindtests"
   | "battlefeat"
   | "streamclash"
-  | "smashpass";
+  | "smashpass"
+  | "moodtrack"
+  | "rewind";
 
 type BattleFeatSoloChallengeDelegate = {
   findMany: (args: {
@@ -96,6 +99,7 @@ export default async function MyBracketsPage({
   const { filter = "all", tab = "brackets", welcome } = await searchParams;
   const { t } = await getI18n();
   const ml = t.myLibrary;
+  const isCommunityTab = tab === "moodtrack" || tab === "rewind";
 
   const supabase = await createClient();
   const {
@@ -137,6 +141,7 @@ export default async function MyBracketsPage({
     bracketGamesRaw,
     tierlistSessionsRaw,
     blindtestSessionsRaw,
+    communityVotes,
   ] = activePlayerId
     ? await (async () => {
         await ensureBattleFeatVisibilityColumns(prisma);
@@ -398,9 +403,32 @@ export default async function MyBracketsPage({
             } as Prisma.BlindtestSessionSelect,
             orderBy: { createdAt: "desc" },
           }),
+          filter !== "public" || isCommunityTab
+            ? prisma.communityMusicVote.findMany({
+                where: { playerId: activePlayerId },
+                select: { roundKey: true, title: true, artist: true },
+              })
+            : [],
         ]);
       })()
-    : [[], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], []];
+    : [[], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], []];
+
+  const votesByRound = new Map(communityVotes.map((vote) => [vote.roundKey, vote]));
+  const moodtrackVotes = SITUATION_SETS.flatMap(({ prompts }) =>
+    prompts.flatMap(({ id, text }) => {
+      const vote = votesByRound.get(`situations:${id}`);
+      return vote ? [{ ...vote, round: text, href: `/moodtrack?situation=${id}` }] : [];
+    }),
+  );
+  const rewindVotes = ONE_HIT_YEARS.flatMap((year) => {
+    const vote = votesByRound.get(`one-hit:${year}`);
+    return vote ? [{ ...vote, round: String(year), href: `/rewind?year=${year}` }] : [];
+  });
+  const communityModes = [
+    { key: "moodtrack", label: "Moodtrack", votes: moodtrackVotes },
+    { key: "rewind", label: "Rewind", votes: rewindVotes },
+  ] as const;
+  const communityMode = communityModes.find(({ key }) => key === tab);
 
   const activeBracketRoomsByBracketId = new Map<string, string>();
   for (const room of bracketRoomsRaw) {
@@ -624,7 +652,9 @@ export default async function MyBracketsPage({
     smashPassRoomList.length +
     bracketSessions.length +
     tierlistSessions.length +
-    blindtestSessions.length;
+    blindtestSessions.length +
+    moodtrackVotes.length +
+    rewindVotes.length;
 
   const createHref =
     tab === "tierlists"
@@ -663,11 +693,14 @@ export default async function MyBracketsPage({
           </p>
         </div>
         <Link
-          href={createHref}
+          href={communityMode ? `/${communityMode.key}` : createHref}
           className="inline-flex w-full items-center justify-center gap-2 rounded-2xl px-5 py-3 text-base font-bold sm:w-auto sm:px-6 sm:py-4 sm:text-xl lg:text-2xl"
           style={{ background: "#ff2f6d", color: "#fff" }}
         >
-          <Play size={18} /> {createLabel}
+          <Play size={18} />{" "}
+          {communityMode
+            ? t.luckyWheel.playMode.replace("{label}", communityMode.label)
+            : createLabel}
         </Link>
       </div>
 
@@ -682,7 +715,7 @@ export default async function MyBracketsPage({
       ) : null}
 
       <div className="mt-8 flex flex-col gap-3 lg:flex-row lg:flex-wrap">
-        <div className="inline-flex w-full gap-2 overflow-x-auto rounded-2xl border border-[color:var(--border)] bg-[color:var(--surface-2)] p-1 lg:w-auto">
+        <div className="inline-flex w-full flex-wrap gap-2 rounded-2xl border border-[color:var(--border)] bg-[color:var(--surface-2)] p-1 lg:w-auto">
           <TabItem current={tab} value="all" label={`${ml.filterAll} (${totalCount})`} />
           <TabItem current={tab} value="brackets" label={`Brackets (${brackets.length})`} />
           <TabItem current={tab} value="tierlists" label={`Tierlists (${tierlists.length})`} />
@@ -706,17 +739,30 @@ export default async function MyBracketsPage({
             value="smashpass"
             label={`Smash or Pass (${smashPassList.length + smashPassRoomList.length})`}
           />
+          {communityModes.map(({ key, label, votes }) => (
+            <TabItem key={key} current={tab} value={key} label={`${label} (${votes.length})`} />
+          ))}
         </div>
 
         {/* Visibility filter */}
-        <div className="inline-flex w-full gap-2 overflow-x-auto rounded-2xl border border-[color:var(--border)] bg-[color:var(--surface-2)] p-1 lg:w-auto">
-          <FilterLink current={filter} value="all" label={ml.filterAll} tab={tab} />
-          <FilterLink current={filter} value="private" label={ml.filterPrivate} tab={tab} />
-          <FilterLink current={filter} value="public" label={ml.filterPublic} tab={tab} />
-        </div>
+        {!isCommunityTab && (
+          <div className="inline-flex w-full gap-2 overflow-x-auto rounded-2xl border border-[color:var(--border)] bg-[color:var(--surface-2)] p-1 lg:w-auto">
+            <FilterLink current={filter} value="all" label={ml.filterAll} tab={tab} />
+            <FilterLink current={filter} value="private" label={ml.filterPrivate} tab={tab} />
+            <FilterLink current={filter} value="public" label={ml.filterPublic} tab={tab} />
+          </div>
+        )}
       </div>
 
-      {tab === "all" ? (
+      {communityMode ? (
+        <div className="mt-8">
+          {communityMode.votes.length > 0 ? (
+            <CommunityVoteCards votes={communityMode.votes} />
+          ) : (
+            <p className="card p-7 text-center text-[color:var(--muted)]">{ml.noCommunityVotes}</p>
+          )}
+        </div>
+      ) : tab === "all" ? (
         totalCount === 0 &&
         bracketSessions.length === 0 &&
         tierlistSessions.length === 0 &&
@@ -724,6 +770,14 @@ export default async function MyBracketsPage({
           <EmptyState label={ml.emptyAll} cta={ml.createBracketCta} href="/create-bracket" />
         ) : (
           <div className="mt-8 space-y-10">
+            {communityModes.map(({ key, label, votes }) =>
+              votes.length > 0 ? (
+                <section key={key} className="space-y-4">
+                  <h2 className="text-2xl font-bold">{label}</h2>
+                  <CommunityVoteCards votes={votes} />
+                </section>
+              ) : null,
+            )}
             {bracketList.length > 0 || bracketSessions.length > 0 ? (
               <section className="space-y-6">
                 <h2 className="text-2xl font-bold">Brackets</h2>
@@ -1196,6 +1250,31 @@ export default async function MyBracketsPage({
         )
       ) : null}
     </div>
+  );
+}
+
+function CommunityVoteCards({
+  votes,
+}: {
+  votes: { roundKey: string; round: string; title: string; artist: string; href: string }[];
+}) {
+  return (
+    <CardsGrid>
+      {votes.map(({ roundKey, round, title, artist, href }) => (
+        <Link
+          key={roundKey}
+          href={href}
+          className="card flex items-center justify-between gap-3 p-5 transition-colors hover:border-[color:var(--accent)]"
+        >
+          <span>
+            <span className="block text-sm text-[color:var(--muted)]">{round}</span>
+            <span className="mt-2 block font-bold">{title}</span>
+            <span className="block text-sm text-[color:var(--muted)]">{artist}</span>
+          </span>
+          <ArrowRight size={16} className="shrink-0 text-[color:var(--accent)]" aria-hidden />
+        </Link>
+      ))}
+    </CardsGrid>
   );
 }
 

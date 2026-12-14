@@ -358,6 +358,7 @@ export interface Dictionary {
     battleFeatMySoloResultsLabel: string;
     battleFeatMySoloResultsDesc: string;
     battleFeatMyMultiResultsDesc: string;
+    noCommunityVotes: string;
   };
   luckyWheel: {
     title: string;
@@ -375,6 +376,8 @@ export interface Dictionary {
     battleFeatDesc: string;
     smashPassDesc: string;
     streamClashDesc: string;
+    moodtrackDesc: string;
+    rewindDesc: string;
   };
 }
 
@@ -750,10 +753,11 @@ export const fr: Dictionary = {
     battleFeatMySoloResultsLabel: "Mes résultats solo / solo vs IA",
     battleFeatMySoloResultsDesc: "Tes dernières parties BattleFeat solo.",
     battleFeatMyMultiResultsDesc: "Tes rooms BattleFeat en mode multijoueur.",
+    noCommunityVotes: "Tu n’as encore enregistré aucun vote dans ce mode.",
   },
   luckyWheel: {
     title: "J'ai de la chance",
-    subtitle: "La roue choisit ton prochain mode de jeu, au hasard parmi les six.",
+    subtitle: "La roue choisit ton prochain mode de jeu au hasard.",
     spinAriaLabel: "Tourner la roue",
     spinning: "La roue tourne…",
     respin: "Relancer la roue",
@@ -767,5 +771,7 @@ export const fr: Dictionary = {
     battleFeatDesc: "Relie deux artistes par leurs collaborations.",
     smashPassDesc: "Un son, une décision. Tranche en un swipe.",
     streamClashDesc: "Devine quel morceau a le plus de streams.",
+    moodtrackDesc: "Choisis la bande-son de chaque situation et découvre les choix des joueurs.",
+    rewindDesc: "Garde ton tube préféré de chaque année et découvre les votes des joueurs.",
   },
 };
