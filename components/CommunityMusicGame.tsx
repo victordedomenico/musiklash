@@ -554,8 +554,8 @@ export function RewindGame({
             <button
               type="button"
               aria-label="Année précédente"
-              disabled={yearIndex <= 0}
-              onClick={() => setRequestedYear(years[yearIndex - 1])}
+              disabled={yearIndex < 0 || yearIndex >= years.length - 1}
+              onClick={() => setRequestedYear(years[yearIndex + 1])}
             >
               <ArrowLeft size={20} />
             </button>
@@ -572,8 +572,8 @@ export function RewindGame({
             <button
               type="button"
               aria-label="Année suivante"
-              disabled={yearIndex < 0 || yearIndex >= years.length - 1}
-              onClick={() => setRequestedYear(years[yearIndex + 1])}
+              disabled={yearIndex <= 0}
+              onClick={() => setRequestedYear(years[yearIndex - 1])}
             >
               <ArrowRight size={20} />
             </button>
