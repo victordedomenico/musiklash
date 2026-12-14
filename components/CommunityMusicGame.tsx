@@ -522,7 +522,9 @@ export function RewindGame({
 
   function toggleGenre(genre: MusicGenre) {
     setGenres((current) =>
-      current.includes(genre) ? current.filter((item) => item !== genre) : [...current, genre].sort(),
+      current.includes(genre)
+        ? current.filter((item) => item !== genre)
+        : [...current, genre].sort(),
     );
   }
   function chooseLanguage(next: RewindLanguage) {

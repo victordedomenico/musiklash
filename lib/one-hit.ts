@@ -22,9 +22,7 @@ export function getOneHitPanel(year: number, filters: RewindFilters = {}) {
   const lang = filters.lang ?? "en";
   const genres = filters.genres ?? [];
   const pool = (REWIND_CATALOG[lang]?.[year] ?? []).filter((entry) =>
-    genres.length === 0
-      ? entry[4] !== 1
-      : entry[3] !== null && genres.includes(entry[3]),
+    genres.length === 0 ? entry[4] !== 1 : entry[3] !== null && genres.includes(entry[3]),
   );
   // A shared seeded draw keeps a year's ballot stable across devices and restarts.
   const panel = pool
