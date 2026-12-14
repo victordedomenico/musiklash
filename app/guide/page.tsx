@@ -11,13 +11,15 @@ import {
   Sparkles,
   Zap,
   Heart,
+  Clapperboard,
+  Rewind,
 } from "lucide-react";
 import { buildPageMetadata } from "@/lib/seo";
 
 export const metadata: Metadata = buildPageMetadata({
   title: "Guide des modes de jeu",
   description:
-    "Apprenez à jouer aux brackets, tierlists, blindtests, BattleFeat et Stream Clash sur MusiKlash. Règles, création et partage expliqués pas à pas.",
+    "Apprenez à jouer aux brackets, tierlists, blindtests, Moodtrack, Rewind, BattleFeat et Stream Clash sur MusiKlash. Règles et déroulement expliqués.",
   path: "/guide",
 });
 
@@ -65,6 +67,39 @@ export default function GuidePage() {
         "Les réglages et le barème sont partagés par toute la room.",
         "Chaque joueur répond sur chaque morceau; le passage au morceau suivant est synchronisé pour toute la room.",
         "À la fin, le classement se fait au score (égalité possible si score identique).",
+      ],
+    },
+    {
+      title: "Blindtest éclair — Solo",
+      icon: <Sparkles size={26} />,
+      tone: "#20df70",
+      steps: [
+        "Crée un blindtest éclair avec exactement 5 morceaux. Ils correspondent aux niveaux Easy, Medium, Hard, Expert et Impossible.",
+        "Chaque morceau commence par un extrait de 0,1 seconde. Si tu ne reconnais pas le titre, tu peux réécouter un extrait plus long, jusqu’à 0,5, 2, 8 puis 15 secondes.",
+        "Trouve le titre avant de passer au morceau suivant. La difficulté du morceau et la durée d’écoute choisie déterminent les points. Passer un morceau rapporte zéro point.",
+        "Le morceau courant, ta progression et tes réponses sont sauvegardés sur cet appareil. À la fin, consulte ton score et enregistre ton résultat.",
+      ],
+    },
+    {
+      title: "Moodtrack",
+      icon: <Clapperboard size={26} />,
+      tone: "#ff755d",
+      steps: [
+        "Choisis une scène parmi les situations proposées, regroupées par thèmes, comme les galères du quotidien, les scènes de film ou les soirées.",
+        "Cherche un morceau par son titre ou son artiste, écoute les extraits disponibles, puis choisis celui qui serait la bande-son de la scène.",
+        "Valide un seul morceau pour la situation. Ton vote est enregistré et tu peux comparer ton choix au top 5 des autres joueurs.",
+        "Passe à une autre scène ou à un autre thème pour voter à nouveau. Chaque situation a son propre classement.",
+      ],
+    },
+    {
+      title: "Rewind",
+      icon: <Rewind size={26} />,
+      tone: "#f5c413",
+      steps: [
+        "Choisis une langue, un ou plusieurs styles musicaux, puis une année parmi celles disponibles. Tu peux aussi naviguer par décennie ou tirer une année au hasard.",
+        "Écoute jusqu’à dix tubes de cette année et garde ton préféré. Si les filtres choisis ne proposent pas assez de morceaux, essaie une autre langue ou d’autres styles.",
+        "Ton choix est enregistré pour l’année et les filtres sélectionnés. Les votes de l’année permettent de comparer les titres et de voir le classement.",
+        "Reviens sur une année pour retrouver ton choix, puis vote pour d’autres années.",
       ],
     },
     {
