@@ -2,7 +2,7 @@ import Link from "next/link";
 import prisma from "@/lib/prisma";
 import { ensureBattleFeatVisibilityColumns } from "@/lib/ensure-battle-feat-visibility-columns";
 import { ensureGenreColumns } from "@/lib/ensure-genre-columns";
-import { MUSIC_GENRES, genreLabel, isMusicGenre, type MusicGenre } from "@/lib/genres";
+import { MUSIC_GENRES, isMusicGenre, type MusicGenre } from "@/lib/genres";
 import BracketCard, { type BracketSummary } from "@/components/BracketCard";
 import TierlistCard, { type TierlistSummary } from "@/components/TierlistCard";
 import BlindtestCard, { type BlindtestSummary } from "@/components/BlindtestCard";
@@ -23,7 +23,7 @@ import {
   type SmashPassRoomSummary,
   type SmashPassSummary,
 } from "@/components/SmashPassExploreCard";
-import { ArrowRight, Clapperboard, Rewind, Search } from "lucide-react";
+import { Clapperboard, Rewind, Search } from "lucide-react";
 import { getI18n } from "@/lib/i18n";
 import { buildPageMetadata } from "@/lib/seo";
 
@@ -115,12 +115,6 @@ export default async function ExplorePage({
     },
     { key: "rewind", label: "Rewind", description: t.luckyWheel.rewindDesc, Icon: Rewind },
   ] as const;
-  const communityMatches = communityModes.filter(
-    ({ key, label, description }) =>
-      (tab === "all" || tab === key) &&
-      !genre &&
-      (!term || `${label} ${description}`.toLowerCase().includes(term.toLowerCase())),
-  );
 
   const exploreUrl = (overrides: { tab?: Tab; genre?: MusicGenre | null }) => {
     const nextTab = "tab" in overrides && overrides.tab ? overrides.tab : tab;
@@ -560,8 +554,7 @@ export default async function ExplorePage({
     blindtestRoomList.length === 0 &&
     !hasAnyBattlefeat &&
     !hasAnyStreamClash &&
-    !hasAnySmashPass &&
-    communityMatches.length === 0;
+    !hasAnySmashPass;
 
   const tabItems = [
     { key: "all" as const, label: e.tabAll },
@@ -647,99 +640,29 @@ export default async function ExplorePage({
         </div>
       )}
 
-      {communityMatches.length > 0 && (
-        <div className={gridClass}>
-          {communityMatches.map(({ key, label, description, Icon }) => (
-            <Link
-              key={key}
-              href={`/${key}`}
-              className="card flex flex-col gap-3 p-5 transition-colors hover:border-[color:var(--accent)]"
-            >
-              <span className="flex items-center gap-2 text-lg font-bold">
-                <Icon size={20} aria-hidden /> {label}
-              </span>
-              <span className="text-sm text-[color:var(--muted)]">{description}</span>
-              <span className="mt-auto inline-flex items-center gap-2 text-sm font-semibold text-[color:var(--accent)]">
-                {t.luckyWheel.playMode.replace("{label}", label)}{" "}
-                <ArrowRight size={16} aria-hidden />
-              </span>
-            </Link>
-          ))}
-        </div>
-      )}
-
       {isEmpty ? (
-        <div className="card mt-10 rounded-[26px] p-7 text-center sm:rounded-[30px] sm:p-10 lg:rounded-[34px] lg:p-14">
-          <p className="text-lg font-semibold">
-            {e.emptyTitle}{" "}
-            {term
-              ? e.emptyFor.replace("{term}", term)
-              : genre
-                ? e.emptyForGenre.replace("{genre}", genreLabel(genre, locale))
-                : e.emptyDefault}
-            .
-          </p>
-          <p className="mt-1 text-sm text-[color:var(--muted)]">{e.emptyHint}</p>
-          <div className="mt-6 flex flex-wrap justify-center gap-3">
-            {tab === "all" ? (
-              <>
-                <Link href="/create-bracket" className="btn-primary inline-flex">
-                  {e.createBracket}
-                </Link>
-                <Link href="/create-tierlist" className="btn-primary inline-flex">
-                  {e.createTierlist}
-                </Link>
-                <Link href="/create-blindtest" className="btn-primary inline-flex">
-                  {e.createBlindtest}
-                </Link>
-                <Link href="/battle-feat" className="btn-primary inline-flex">
-                  {e.battleFeatTitle}
-                </Link>
-                <Link href="/create-stream-clash" className="btn-primary inline-flex">
-                  {e.createStreamClash}
-                </Link>
-                <Link href="/create-smash-pass" className="btn-primary inline-flex">
-                  {e.createSmashPass}
-                </Link>
-              </>
-            ) : isCommunityTab ? (
-              <Link href={`/explore?tab=${tab}`} className="btn-primary inline-flex">
-                {e.seeAll}
+        <div className="mt-10 flex justify-center">
+          {(() => {
+            const community = communityModes.find((mode) => mode.key === tab);
+            const target = community
+              ? {
+                  href: `/${community.key}`,
+                  label: t.luckyWheel.playMode.replace("{label}", community.label),
+                }
+              : ({
+                  brackets: { href: "/create-bracket", label: e.createBracket },
+                  tierlists: { href: "/create-tierlist", label: e.createTierlist },
+                  blindtests: { href: "/create-blindtest", label: e.createBlindtest },
+                  battlefeat: { href: "/create-battlefeat", label: e.createBattleFeatChallenge },
+                  streamclash: { href: "/create-stream-clash", label: e.createStreamClash },
+                  smashpass: { href: "/create-smash-pass", label: e.createSmashPass },
+                }[tab as string] ?? { href: "/create", label: t.nav.create });
+            return (
+              <Link href={target.href} className="btn-primary inline-flex">
+                {target.label}
               </Link>
-            ) : tab === "smashpass" ? (
-              <Link href="/create-smash-pass" className="btn-primary inline-flex">
-                {e.createSmashPass}
-              </Link>
-            ) : tab === "streamclash" ? (
-              <Link href="/create-stream-clash" className="btn-primary inline-flex">
-                {e.createStreamClash}
-              </Link>
-            ) : tab === "blindtests" ? (
-              <Link href="/create-blindtest" className="btn-primary inline-flex">
-                {e.createBlindtest}
-              </Link>
-            ) : tab === "tierlists" ? (
-              <Link href="/create-tierlist" className="btn-primary inline-flex">
-                {e.createTierlist}
-              </Link>
-            ) : tab === "battlefeat" ? (
-              <>
-                <Link href="/create-battlefeat" className="btn-primary inline-flex">
-                  {e.createBattleFeatChallenge}
-                </Link>
-                <Link href="/battle-feat/solo" className="btn-primary inline-flex">
-                  {e.playSolo}
-                </Link>
-                <Link href="/battle-feat/room/new" className="btn-primary inline-flex">
-                  {e.createRoom}
-                </Link>
-              </>
-            ) : (
-              <Link href="/create-bracket" className="btn-primary inline-flex">
-                {e.createBracket}
-              </Link>
-            )}
-          </div>
+            );
+          })()}
         </div>
       ) : tab === "all" ? (
         <div className="mt-10 space-y-14">

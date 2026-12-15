@@ -759,7 +759,10 @@ export default async function MyBracketsPage({
           {communityMode.votes.length > 0 ? (
             <CommunityVoteCards votes={communityMode.votes} />
           ) : (
-            <p className="card p-7 text-center text-[color:var(--muted)]">{ml.noCommunityVotes}</p>
+            <EmptyState
+              label={t.luckyWheel.playMode.replace("{label}", communityMode.label)}
+              href={`/${communityMode.key}`}
+            />
           )}
         </div>
       ) : tab === "all" ? (
@@ -767,7 +770,7 @@ export default async function MyBracketsPage({
         bracketSessions.length === 0 &&
         tierlistSessions.length === 0 &&
         blindtestSessions.length === 0 ? (
-          <EmptyState label={ml.emptyAll} cta={ml.createBracketCta} href="/create-bracket" />
+          <EmptyState label={t.nav.create} href="/create" />
         ) : (
           <div className="mt-8 space-y-10">
             {communityModes.map(({ key, label, votes }) =>
@@ -1003,7 +1006,7 @@ export default async function MyBracketsPage({
         )
       ) : tab === "brackets" ? (
         bracketList.length === 0 && bracketSessions.length === 0 ? (
-          <EmptyState label={ml.emptyBrackets} cta={ml.createBracketCta} href="/create-bracket" />
+          <EmptyState label={ml.createBracketCta} href="/create-bracket" />
         ) : (
           <div className="mt-8 space-y-8">
             <SubSection label={ml.myCreations}>
@@ -1032,11 +1035,7 @@ export default async function MyBracketsPage({
         )
       ) : tab === "tierlists" ? (
         tierlistList.length === 0 && tierlistSessions.length === 0 ? (
-          <EmptyState
-            label={ml.emptyTierlists}
-            cta={ml.createTierlistCta}
-            href="/create-tierlist"
-          />
+          <EmptyState label={ml.createTierlistCta} href="/create-tierlist" />
         ) : (
           <div className="mt-8 space-y-8">
             <SubSection label={ml.myCreations}>
@@ -1067,11 +1066,7 @@ export default async function MyBracketsPage({
         blindtestList.length === 0 &&
         blindtestRoomList.length === 0 &&
         blindtestSessions.length === 0 ? (
-          <EmptyState
-            label={ml.emptyBlindtests}
-            cta={ml.createBlindtestCta}
-            href="/create-blindtest"
-          />
+          <EmptyState label={ml.createBlindtestCta} href="/create-blindtest" />
         ) : (
           <div className="mt-8 space-y-8">
             <SubSection label={ml.myCreations}>
@@ -1111,11 +1106,7 @@ export default async function MyBracketsPage({
         )
       ) : tab === "smashpass" ? (
         smashPassList.length === 0 && smashPassRoomList.length === 0 ? (
-          <EmptyState
-            label={ml.emptySmashPass}
-            cta={ml.createSmashPassCta}
-            href="/create-smash-pass"
-          />
+          <EmptyState label={ml.createSmashPassCta} href="/create-smash-pass" />
         ) : (
           <div className="mt-8 space-y-8">
             <SubSection label={ml.myCreations}>
@@ -1146,11 +1137,7 @@ export default async function MyBracketsPage({
         streamClashList.length === 0 &&
         streamClashRoomList.length === 0 &&
         streamClashSessionList.length === 0 ? (
-          <EmptyState
-            label={ml.emptyStreamClash}
-            cta={ml.createStreamClashCta}
-            href="/create-stream-clash"
-          />
+          <EmptyState label={ml.createStreamClashCta} href="/create-stream-clash" />
         ) : (
           <div className="mt-8 space-y-8">
             <SubSection label={ml.myCreations}>
@@ -1192,11 +1179,7 @@ export default async function MyBracketsPage({
         battleFeatList.length === 0 &&
         battleFeatChallengeList.length === 0 &&
         battleFeatRoomList.length === 0 ? (
-          <EmptyState
-            label={ml.emptyBattleFeat}
-            cta={ml.createBattleFeatCta}
-            href="/create-battlefeat"
-          />
+          <EmptyState label={ml.createBattleFeatCta} href="/create-battlefeat" />
         ) : (
           <div className="mt-8 space-y-9">
             {battleFeatChallengeList.length > 0 ? (
@@ -1343,14 +1326,11 @@ function FilterLink({
   );
 }
 
-function EmptyState({ label, cta, href }: { label: string; cta: string; href: string }) {
+function EmptyState({ label, href }: { label: string; href: string }) {
   return (
-    <div className="card mt-10 p-7 text-center sm:p-10 lg:p-16">
-      <p className="text-lg font-semibold text-[color:var(--muted)] sm:text-2xl lg:text-3xl">
-        {label}
-      </p>
-      <Link href={href} className="btn-primary mt-8 inline-flex">
-        <Plus size={16} /> {cta}
+    <div className="mt-10 flex justify-center">
+      <Link href={href} className="btn-primary inline-flex">
+        <Plus size={16} /> {label}
       </Link>
     </div>
   );
