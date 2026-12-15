@@ -7,6 +7,7 @@ import { sanitizeGenre } from "@/lib/genres";
 import { resolvePlayerIdentity } from "@/lib/guest";
 import type { Prisma } from "@prisma/client";
 import { MAX_BRACKET_TRACKS } from "@/lib/bracket";
+import { parseTierlistFormat } from "@/lib/tierlist-formats";
 
 export type TierlistTrackInput = {
   deezer_track_id: number;
@@ -23,6 +24,7 @@ export async function createTierlist(input: {
   visibility: "private" | "public" | "none";
   mode?: "solo" | "multi";
   timerEnabled?: boolean;
+  format?: string;
   tracks: TierlistTrackInput[];
 }) {
   if (!input.title.trim()) return { error: "Le titre est requis." };
@@ -91,5 +93,10 @@ export async function createTierlist(input: {
   }
 
   if (roomId) redirect(`/tierlist/room/${roomId}`);
-  redirect(`/tierlist/${tierlistId}${transient ? "?transient=1" : ""}`);
+  const params = new URLSearchParams();
+  if (transient) params.set("transient", "1");
+  const format = parseTierlistFormat(input.format);
+  if (format !== "tierlist") params.set("format", format);
+  const query = params.toString();
+  redirect(`/tierlist/${tierlistId}${query ? `?${query}` : ""}`);
 }

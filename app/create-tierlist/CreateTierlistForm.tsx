@@ -8,6 +8,7 @@ import Input from "@/components/ui/Input";
 import type { MusicGenre } from "@/lib/genres";
 import type { Dictionary } from "@/lib/i18n";
 import { MAX_BRACKET_TRACKS } from "@/lib/bracket";
+import { TIERLIST_FORMATS, getTierlistFormat, type TierlistFormatId } from "@/lib/tierlist-formats";
 
 const VIS_HINTS = {
   public: "Visible dans Explorer. Accessible à tous par lien.",
@@ -27,6 +28,7 @@ export default function CreateTierlistForm({
   const [genre, setGenre] = useState<MusicGenre | null>(null);
   const [visibility, setVisibility] = useState<"private" | "public" | "none">("private");
   const [timerEnabled, setTimerEnabled] = useState(false);
+  const [format, setFormat] = useState<TierlistFormatId>("tierlist");
   const [tracks, setTracks] = useState<TierlistTrackInput[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
@@ -46,6 +48,7 @@ export default function CreateTierlistForm({
         visibility,
         mode,
         timerEnabled,
+        format,
         tracks,
       });
       if (res?.error) setError(res.error);
@@ -101,6 +104,30 @@ export default function CreateTierlistForm({
               </span>
             </span>
           </label>
+        </div>
+      ) : null}
+
+      {mode === "solo" ? (
+        <div>
+          <label className="text-sm font-medium">Format de classement</label>
+          <div className="mt-1 flex flex-wrap gap-2">
+            {TIERLIST_FORMATS.map((option) => (
+              <button
+                key={option.id}
+                type="button"
+                onClick={() => setFormat(option.id)}
+                className="btn-chip"
+                data-active={format === option.id}
+                title={option.description}
+              >
+                {option.label}
+              </button>
+            ))}
+          </div>
+          <p className="mt-2 text-xs text-[color:var(--muted)]">
+            {getTierlistFormat(format).description} Tu pourras changer de format à tout moment
+            en jouant.
+          </p>
         </div>
       ) : null}
 

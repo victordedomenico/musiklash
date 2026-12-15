@@ -2,6 +2,8 @@ import { notFound } from "next/navigation";
 import Link from "next/link";
 import prisma from "@/lib/prisma";
 import { DEFAULT_TIERS, type TierConfig, type TierlistSavePayload } from "@/lib/tierlist-tiers";
+import { getTierlistFormat, isFormatSavePayload } from "@/lib/tierlist-formats";
+import FormatResultView from "@/components/tierlist-formats/FormatResultView";
 
 export const metadata = { title: "Résultats tierlist — MusiKlash" };
 
@@ -54,6 +56,33 @@ export default async function TierlistResultsPage({
   if (!session || session.tierlist.id !== id) notFound();
 
   const rawPlacements = session.placements as unknown;
+  if (isFormatSavePayload(rawPlacements)) {
+    return (
+      <div className="mx-auto max-w-4xl px-4 py-10">
+        <p className="text-xs font-bold uppercase tracking-wider text-[color:var(--accent)]">
+          {getTierlistFormat(rawPlacements.format).label}
+        </p>
+        <h1 className="text-3xl font-black">{session.tierlist.title}</h1>
+        {session.tierlist.theme ? (
+          <p className="text-[color:var(--muted)]">{session.tierlist.theme}</p>
+        ) : null}
+        <p className="mt-1 text-xs text-[color:var(--muted)]">
+          Sauvegardée le {new Date(session.createdAt).toLocaleDateString("fr-FR")}
+        </p>
+        <div className="mt-8">
+          <FormatResultView payload={rawPlacements} tracks={session.tierlist.tracks} />
+        </div>
+        <div className="mt-8 flex gap-3">
+          <Link href={`/tierlist/${id}?format=${rawPlacements.format}`} className="btn-primary">
+            Créer ma propre version
+          </Link>
+          <Link href="/explore" className="btn-ghost">
+            Explorer
+          </Link>
+        </div>
+      </div>
+    );
+  }
   const payload = isTierlistSavePayload(rawPlacements) ? rawPlacements : null;
   const tiers: TierConfig[] = payload?.tiers ?? DEFAULT_TIERS;
   const placements =

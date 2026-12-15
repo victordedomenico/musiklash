@@ -8,6 +8,8 @@ import { getI18n } from "@/lib/i18n";
 import { createClient } from "@/lib/supabase/server";
 import { getGuestIdentityFromCookies } from "@/lib/guest";
 import { buildPageMetadata } from "@/lib/seo";
+import FormatPicker from "@/components/tierlist-formats/FormatPicker";
+import { getTierlistFormat, isFormatSavePayload, parseTierlistFormat } from "@/lib/tierlist-formats";
 
 export async function generateMetadata({
   params,
@@ -39,10 +41,11 @@ export default async function TierlistPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ transient?: string }>;
+  searchParams: Promise<{ transient?: string; format?: string }>;
 }) {
   const { id } = await params;
-  const { transient } = await searchParams;
+  const { transient, format: rawFormat } = await searchParams;
+  const format = parseTierlistFormat(rawFormat);
   const { t } = await getI18n();
 
   const tl = await prisma.tierlist.findUnique({
@@ -77,7 +80,9 @@ export default async function TierlistPage({
   const guest = user ? null : await getGuestIdentityFromCookies();
   const canEdit = tl.ownerId === (user?.id ?? guest?.id) && tl._count.rooms === 0;
 
-  const latestSession = canEdit
+  // Only the classic board resumes from the last saved session; other formats
+  // keep their in-progress state on the device.
+  const latestSession = canEdit && format === "tierlist"
     ? await prisma.tierlistSession.findFirst({
         where: { tierlistId: tl.id, playerId: tl.ownerId },
         orderBy: { createdAt: "desc" },
@@ -101,14 +106,29 @@ export default async function TierlistPage({
         subtitle={tl.theme ?? undefined}
         meta={[`${tracks.length} titres`]}
       >
-        <p className="mt-3 text-xs text-[color:var(--muted)]">{t.tierlistPage.helper}</p>
+        <p className="mt-3 text-xs text-[color:var(--muted)]">
+          {format === "tierlist" ? t.tierlistPage.helper : getTierlistFormat(format).description}
+        </p>
       </ModeHero>
+
+      <div className="mt-6">
+        <FormatPicker
+          current={format}
+          basePath={`/tierlist/${tl.id}`}
+          extraParams={transient === "1" ? { transient: "1" } : {}}
+        />
+      </div>
 
       <TierlistPlayer
         tierlistId={tl.id}
         tracks={tracks}
         canEdit={canEdit}
-        savedDraft={latestSession?.placements ?? null}
+        format={format}
+        savedDraft={
+          latestSession && !isFormatSavePayload(latestSession.placements)
+            ? latestSession.placements
+            : null
+        }
         boardTexts={t.tierlistBoard}
         playerTexts={t.tierlistPlayer}
         transient={transient === "1"}

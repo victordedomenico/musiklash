@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState, useTransition } from "react";
+import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import TierlistBoard, { type TierItem, type TierlistBoardTexts } from "@/components/TierlistBoard";
 import { type TierlistSavePayload } from "@/lib/tierlist-tiers";
@@ -8,6 +9,19 @@ import type { Dictionary } from "@/lib/i18n";
 import TrackPicker from "@/components/TrackPicker";
 import { MAX_BRACKET_TRACKS } from "@/lib/bracket";
 import { saveTierlistSession, updateTierlistTracks } from "./actions";
+import type { FormatSavePayload, TierlistFormatId } from "@/lib/tierlist-formats";
+
+// Formats shuffle tracks and restore progress from local storage on mount,
+// so they render on the client only.
+const TierlistFormatPlayer = dynamic(
+  () => import("@/components/tierlist-formats/TierlistFormatPlayer"),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="card p-6 text-center text-sm text-[color:var(--muted)]">Chargement…</div>
+    ),
+  },
+);
 
 export default function TierlistPlayer({
   tierlistId,
@@ -17,6 +31,7 @@ export default function TierlistPlayer({
   transient = false,
   canEdit,
   savedDraft,
+  format = "tierlist",
 }: {
   tierlistId: string;
   tracks: TierItem[];
@@ -25,6 +40,7 @@ export default function TierlistPlayer({
   transient?: boolean;
   canEdit: boolean;
   savedDraft: unknown;
+  format?: TierlistFormatId;
 }) {
   const router = useRouter();
   const [editing, setEditing] = useState(false);
@@ -44,7 +60,7 @@ export default function TierlistPlayer({
   const [saving, startTransition] = useTransition();
   const promotedRef = useRef(false);
 
-  const handleSave = (payload: TierlistSavePayload) => {
+  const handleSave = (payload: TierlistSavePayload | FormatSavePayload) => {
     setError(null);
     startTransition(async () => {
       const res = await saveTierlistSession(tierlistId, payload);
@@ -179,15 +195,26 @@ export default function TierlistPlayer({
           reprendre. Sauvegarde et partage pour conserver un résultat permanent.
         </p>
       ) : null}
-      <TierlistBoard
-        key={tracks.map((track) => `${track.position}:${track.deezerTrackId}`).join(",")}
-        tierlistId={tierlistId}
-        tracks={tracks}
-        savedDraft={savedDraft}
-        onSave={handleSave}
-        saving={saving}
-        texts={boardTexts}
-      />
+      {format === "tierlist" ? (
+        <TierlistBoard
+          key={tracks.map((track) => `${track.position}:${track.deezerTrackId}`).join(",")}
+          tierlistId={tierlistId}
+          tracks={tracks}
+          savedDraft={savedDraft}
+          onSave={handleSave}
+          saving={saving}
+          texts={boardTexts}
+        />
+      ) : (
+        <TierlistFormatPlayer
+          key={`${format}:${tracks.map((track) => `${track.position}:${track.deezerTrackId}`).join(",")}`}
+          format={format}
+          tierlistId={tierlistId}
+          tracks={tracks}
+          onSave={handleSave}
+          saving={saving}
+        />
+      )}
       {error ? <p className="mt-2 text-sm text-red-400">{error}</p> : null}
     </>
   );

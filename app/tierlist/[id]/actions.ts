@@ -3,12 +3,19 @@
 import prisma from "@/lib/prisma";
 import { resolvePlayerIdentity } from "@/lib/guest";
 import { type TierlistSavePayload } from "@/lib/tierlist-tiers";
+import { formatSavePayloadSchema, type FormatSavePayload } from "@/lib/tierlist-formats";
 
 export async function saveTierlistSession(
   tierlistId: string,
-  payload: TierlistSavePayload,
+  payload: TierlistSavePayload | FormatSavePayload,
   visibility: "private" | "public" = "private",
 ) {
+  if (payload && typeof payload === "object" && "format" in payload) {
+    const parsed = formatSavePayloadSchema.safeParse(payload);
+    if (!parsed.success) return { error: "Résultat invalide." };
+    payload = parsed.data;
+  }
+
   let identity: { playerId: string };
   try {
     identity = await resolvePlayerIdentity();
